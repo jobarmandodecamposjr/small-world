@@ -6472,6 +6472,20 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             return null;
         }
 
+        function getSeagullRestPosition(seagull, target) {
+            const surfaceHeight = target.isWaterPerch
+                ? waterLevel
+                : Math.max(
+                    getBirdGroundHeight(target.position.x, target.position.z),
+                    waterLevel + 0.5
+                );
+            return new THREE.Vector3(
+                target.position.x,
+                surfaceHeight + seagull.mesh.userData.perchHeight + 0.08,
+                target.position.z
+            );
+        }
+
         function updateSeagulls(delta, isNight = false) {
             ensureSeagullPopulation();
             for (const seagull of seagulls) {
@@ -6513,6 +6527,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (seagull.state === 'perched') {
                     if (isNight) {
                         seagull.sleepingAtNight = true;
+                        if (seagull.restPerchTarget) {
+                            seagull.mesh.position.copy(
+                                getSeagullRestPosition(seagull, seagull.restPerchTarget)
+                            );
+                        }
                         continue;
                     }
                     if (seagull.sleepingAtNight) {
@@ -6525,6 +6544,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         seagull.velocity.copy(takeoffDirection).multiplyScalar(birdFlightSpeed);
                         setBirdPerchedPose(seagull, false);
                     } else if (world.time < seagull.perchUntil) {
+                        if (seagull.restPerchTarget) {
+                            seagull.mesh.position.copy(
+                                getSeagullRestPosition(seagull, seagull.restPerchTarget)
+                            );
+                        }
                         continue;
                     }
                     seagull.state = 'flying';
@@ -6567,11 +6591,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 if ((seagull.flightMode === 'seekingRest' ||
                     seagull.flightMode === 'seekingNightRest') && seagull.restPerchTarget) {
-                    const landingPosition = seagull.restPerchTarget.position.clone();
-                    landingPosition.y = Math.max(
-                        landingPosition.y,
-                        waterLevel + (seagull.restPerchTarget.isWaterPerch ? 0.75 : 1.5)
-                    ) + seagull.mesh.userData.perchHeight;
+                    const landingPosition = getSeagullRestPosition(
+                        seagull,
+                        seagull.restPerchTarget
+                    );
                     const toLanding = landingPosition.sub(seagull.mesh.position);
                     if (toLanding.length() < 0.75) {
                         seagull.mesh.position.copy(landingPosition);
@@ -6591,12 +6614,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const previousPosition = seagull.mesh.position.clone();
                     const nextPosition = previousPosition.clone()
                         .add(seagull.velocity.clone().multiplyScalar(delta));
-                    const groundHeight = getBirdGroundHeight(nextPosition.x, nextPosition.z);
-                    const waterClearance = seagull.restPerchTarget.isWaterPerch ? 0.75 : 1.5;
+                    const groundHeight = seagull.restPerchTarget.isWaterPerch
+                        ? waterLevel
+                        : Math.max(
+                            getBirdGroundHeight(nextPosition.x, nextPosition.z),
+                            waterLevel + 0.5
+                        );
                     nextPosition.y = Math.max(
                         nextPosition.y,
-                        groundHeight + seagull.mesh.userData.perchHeight,
-                        waterLevel + seagull.mesh.userData.perchHeight + waterClearance
+                        groundHeight + seagull.mesh.userData.perchHeight + 0.08
                     );
                     seagull.mesh.position.copy(nextPosition);
                     faceBirdHorizontally(seagull);
