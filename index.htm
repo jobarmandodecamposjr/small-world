@@ -6434,6 +6434,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     nextRestAt: world.time + 8 + Math.random() * 12,
                     restPerchTarget: null,
                     perchUntil: 0,
+                    sleepingAtNight: false,
                     desiredRadius: radius,
                     headLookTarget: 0,
                     nextHeadLookAt: world.time + Math.random() * 3
@@ -6448,74 +6449,137 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
-        function findSeagullBeachRestTarget(start) {
-            for (let attempt = 0; attempt < 36; attempt++) {
+        function findSeagullRestTarget(floating = false) {
+            for (let attempt = 0; attempt < 48; attempt++) {
                 const angle = Math.random() * Math.PI * 2;
-                const radius = 125 + Math.random() * 25;
+                const radius = floating
+                    ? 205 + Math.random() * 25
+                    : 125 + Math.random() * 25;
                 const x = Math.cos(angle) * radius;
                 const z = Math.sin(angle) * radius;
-                const y = getBirdGroundHeight(x, z);
-                if (y <= waterLevel + 3 || y > waterLevel + 10 ||
-                    (waterMatrix && hasWaterAt(x, z))) continue;
+                const isWater = waterMatrix ? hasWaterAt(x, z) : floating;
+                if (floating ? !isWater : isWater) continue;
+                const y = floating ? waterLevel : getBirdGroundHeight(x, z);
+                if (!floating && (y <= waterLevel + 3 || y > waterLevel + 10)) continue;
 
                 const target = {
                     isGroundPerch: true,
+                    isWaterPerch: floating,
                     position: new THREE.Vector3(x, y, z)
                 };
-                if (isBirdPerchApproachValid(start, target.position) &&
-                    !isBirdFlightSegmentBlocked(start, target.position, target)) {
-                    return target;
-                }
+                return target;
             }
             return null;
         }
 
-        function updateSeagulls(delta) {
+        function updateSeagulls(delta, isNight = false) {
             ensureSeagullPopulation();
             for (const seagull of seagulls) {
                 seagull.mesh.scale.setScalar(seagull.mesh.userData.heightScale);
                 seagull.mesh.visible = true;
                 updateBirdHeadLook(seagull, delta);
 
+                if (playerBody) {
+                    let playerDx = seagull.mesh.position.x - playerBody.position.x;
+                    let playerDz = seagull.mesh.position.z - playerBody.position.z;
+                    if (Math.abs(playerDx) > worldSize / 2) {
+                        playerDx -= Math.sign(playerDx) * worldSize;
+                    }
+                    if (Math.abs(playerDz) > worldSize / 2) {
+                        playerDz -= Math.sign(playerDz) * worldSize;
+                    }
+                    if (Math.hypot(playerDx, playerDz) < 12 &&
+                        Math.abs(playerBody.position.y - seagull.mesh.position.y) < 16) {
+                        seagull.state = 'flying';
+                        seagull.flightMode = 'wandering';
+                        seagull.restPerchTarget = null;
+                        seagull.sleepingAtNight = false;
+                        seagull.nextRestAt = world.time + 25 + Math.random() * 15;
+                        seagull.fleeUntil = world.time + 2.5;
+                        const away = new THREE.Vector3(playerDx, 0.45, playerDz);
+                        if (away.lengthSq() < 0.001) away.set(
+                            Math.random() - 0.5,
+                            0.45,
+                            Math.random() - 0.5
+                        );
+                        away.normalize();
+                        seagull.wanderAngle = Math.atan2(away.z, away.x);
+                        seagull.nextWanderAt = world.time + 2.5;
+                        seagull.velocity.copy(away.multiplyScalar(birdFlightSpeed));
+                        setBirdPerchedPose(seagull, false);
+                    }
+                }
+
                 if (seagull.state === 'perched') {
-                    if (world.time < seagull.perchUntil) continue;
+                    if (isNight) {
+                        seagull.sleepingAtNight = true;
+                        continue;
+                    }
+                    if (seagull.sleepingAtNight) {
+                        seagull.mesh.position.y += 0.5;
+                        const takeoffDirection = new THREE.Vector3(
+                            seagull.mesh.position.x,
+                            0.45,
+                            seagull.mesh.position.z
+                        ).normalize();
+                        seagull.velocity.copy(takeoffDirection).multiplyScalar(birdFlightSpeed);
+                        setBirdPerchedPose(seagull, false);
+                    } else if (world.time < seagull.perchUntil) {
+                        continue;
+                    }
                     seagull.state = 'flying';
                     seagull.flightMode = 'wandering';
                     seagull.restPerchTarget = null;
+                    seagull.sleepingAtNight = false;
                     seagull.nextRestAt = world.time + 18 + Math.random() * 22;
-                    seagull.mesh.position.y += 0.5;
-                    const takeoffDirection = new THREE.Vector3(
-                        seagull.mesh.position.x,
-                        0.45,
-                        seagull.mesh.position.z
-                    ).normalize();
-                    seagull.velocity.copy(takeoffDirection).multiplyScalar(birdFlightSpeed);
-                    setBirdPerchedPose(seagull, false);
+                }
+
+                if (!isNight && seagull.flightMode === 'seekingNightRest') {
+                    seagull.restPerchTarget = null;
+                    seagull.flightMode = 'wandering';
+                    seagull.sleepingAtNight = false;
+                }
+
+                if (isNight && seagull.state === 'flying' &&
+                    seagull.flightMode === 'wandering' &&
+                    world.time >= (seagull.fleeUntil || 0)) {
+                    const target = findSeagullRestTarget(Math.random() < 0.35);
+                    if (target) {
+                        seagull.restPerchTarget = target;
+                        seagull.flightMode = 'seekingNightRest';
+                    } else {
+                        seagull.nextWanderAt = world.time + 1;
+                    }
                 }
 
                 if (seagull.state === 'flying' &&
+                    !isNight &&
                     seagull.flightMode === 'wandering' &&
                     world.time >= seagull.nextRestAt) {
-                    const target = findSeagullBeachRestTarget(seagull.mesh.position);
+                    const target = findSeagullRestTarget();
                     if (target) {
                         seagull.restPerchTarget = target;
-                        seagull.flightMode = 'seekingBeach';
+                        seagull.flightMode = 'seekingRest';
                     } else {
                         seagull.nextRestAt = world.time + 8 + Math.random() * 10;
                     }
                 }
 
-                if (seagull.flightMode === 'seekingBeach' && seagull.restPerchTarget) {
+                if ((seagull.flightMode === 'seekingRest' ||
+                    seagull.flightMode === 'seekingNightRest') && seagull.restPerchTarget) {
                     const landingPosition = seagull.restPerchTarget.position.clone();
                     landingPosition.y = Math.max(
                         landingPosition.y,
-                        waterLevel + 1.5
+                        waterLevel + (seagull.restPerchTarget.isWaterPerch ? 0.75 : 1.5)
                     ) + seagull.mesh.userData.perchHeight;
                     const toLanding = landingPosition.sub(seagull.mesh.position);
                     if (toLanding.length() < 0.75) {
                         seagull.mesh.position.copy(landingPosition);
                         seagull.state = 'perched';
-                        seagull.perchUntil = world.time + 16 + Math.random() * 20;
+                        seagull.sleepingAtNight = isNight;
+                        seagull.perchUntil = isNight
+                            ? Infinity
+                            : world.time + 16 + Math.random() * 20;
                         seagull.velocity.set(0, 0, 0);
                         faceBirdHorizontally(seagull);
                         setBirdPerchedPose(seagull, true);
@@ -6528,19 +6592,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const nextPosition = previousPosition.clone()
                         .add(seagull.velocity.clone().multiplyScalar(delta));
                     const groundHeight = getBirdGroundHeight(nextPosition.x, nextPosition.z);
+                    const waterClearance = seagull.restPerchTarget.isWaterPerch ? 0.75 : 1.5;
                     nextPosition.y = Math.max(
                         nextPosition.y,
                         groundHeight + seagull.mesh.userData.perchHeight,
-                        waterLevel + seagull.mesh.userData.perchHeight + 1.5
+                        waterLevel + seagull.mesh.userData.perchHeight + waterClearance
                     );
-                    if (isBirdFlightSegmentBlocked(previousPosition, nextPosition, seagull.restPerchTarget)) {
-                        seagull.restPerchTarget = null;
-                        seagull.flightMode = 'wandering';
-                        seagull.nextRestAt = world.time + 10 + Math.random() * 12;
-                    } else {
-                        seagull.mesh.position.copy(nextPosition);
-                        faceBirdHorizontally(seagull);
-                    }
+                    seagull.mesh.position.copy(nextPosition);
+                    faceBirdHorizontally(seagull);
                     continue;
                 }
 
@@ -15481,7 +15540,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
 
                 updateBirds(delta, despawnDist, sunAltitude <= 0);
-                updateSeagulls(delta);
+                updateSeagulls(delta, sunAltitude <= 0);
             }
 
             // Intensidade local é global agora
