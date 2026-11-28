@@ -6508,24 +6508,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function setSeagullLandingTarget(seagull, target, flightMode) {
-            const landingPosition = getSeagullRestPosition(seagull, target);
-            if (!landingPosition) return false;
-
-            const approachDirection = new THREE.Vector3(
-                seagull.mesh.position.x - landingPosition.x,
-                0,
-                seagull.mesh.position.z - landingPosition.z
-            );
-            if (approachDirection.lengthSq() < 0.001) {
-                approachDirection.set(Math.random() - 0.5, 0, Math.random() - 0.5);
-            }
-
+            if (!getSeagullRestPosition(seagull, target)) return false;
             seagull.restPerchTarget = target;
             seagull.flightMode = flightMode;
-            seagull.landingStage = 'approach';
-            seagull.landingApproachPosition = landingPosition.clone()
-                .add(approachDirection.normalize().multiplyScalar(8));
-            seagull.landingApproachPosition.y += 5;
             return true;
         }
 
@@ -6551,8 +6536,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         seagull.state = 'flying';
                         seagull.flightMode = 'fleeing';
                         seagull.restPerchTarget = null;
-                        seagull.landingApproachPosition = null;
-                        seagull.landingStage = null;
                         seagull.sleepingAtNight = false;
                         seagull.nextRestAt = world.time + 8 + Math.random() * 8;
                         seagull.fleeUntil = world.time + 2.5;
@@ -6581,8 +6564,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         seagull.state = 'flying';
                         seagull.flightMode = 'wandering';
                         seagull.restPerchTarget = null;
-                        seagull.landingApproachPosition = null;
-                        seagull.landingStage = null;
                         seagull.nextRestAt = world.time + 10;
                         setBirdPerchedPose(seagull, false);
                     }
@@ -6616,16 +6597,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     seagull.state = 'flying';
                     seagull.flightMode = 'wandering';
                     seagull.restPerchTarget = null;
-                    seagull.landingApproachPosition = null;
-                    seagull.landingStage = null;
                     seagull.sleepingAtNight = false;
                     seagull.nextRestAt = world.time + 18 + Math.random() * 22;
                 }
 
                 if (!isNight && seagull.flightMode === 'seekingNightRest') {
                     seagull.restPerchTarget = null;
-                    seagull.landingApproachPosition = null;
-                    seagull.landingStage = null;
                     seagull.flightMode = 'wandering';
                     seagull.sleepingAtNight = false;
                 }
@@ -6661,8 +6638,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     if (!seagull.restPerchTarget.isGroundPerch &&
                         !isBirdPerchTargetAvailable(seagull.restPerchTarget)) {
                         seagull.restPerchTarget = null;
-                        seagull.landingApproachPosition = null;
-                        seagull.landingStage = null;
                         seagull.flightMode = 'wandering';
                         seagull.nextRestAt = world.time + 10;
                         continue;
@@ -6671,29 +6646,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         seagull,
                         seagull.restPerchTarget
                     );
-                    if (seagull.landingStage === 'approach' &&
-                        seagull.landingApproachPosition &&
-                        seagull.mesh.position.distanceTo(seagull.landingApproachPosition) < 1) {
-                        seagull.landingStage = 'descent';
-                        continue;
-                    }
-                    const landingPosition = seagull.landingStage === 'approach'
-                        ? seagull.landingApproachPosition
-                        : finalLandingPosition;
-                    if (!landingPosition) {
+                    if (!finalLandingPosition) {
                         seagull.restPerchTarget = null;
-                        seagull.landingApproachPosition = null;
-                        seagull.landingStage = null;
                         seagull.flightMode = 'wandering';
                         seagull.nextRestAt = world.time + 8 + Math.random() * 10;
                         continue;
                     }
-                    const toLanding = landingPosition.sub(seagull.mesh.position);
-                    if (seagull.landingStage !== 'approach' && toLanding.length() < 0.4) {
+                    const toLanding = finalLandingPosition.sub(seagull.mesh.position);
+                    if (toLanding.length() < 0.4) {
                         seagull.mesh.position.copy(finalLandingPosition);
                         seagull.state = 'perched';
-                        seagull.landingApproachPosition = null;
-                        seagull.landingStage = null;
                         seagull.sleepingAtNight = isNight;
                         seagull.perchUntil = isNight
                             ? Infinity
@@ -6705,23 +6667,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     }
 
                     const speed = Math.min(10, Math.max(1.5, toLanding.length() * 1.2));
-                    seagull.velocity.copy(toLanding.normalize().multiplyScalar(speed));
-                    const previousPosition = seagull.mesh.position.clone();
-                    const nextPosition = previousPosition.clone()
-                        .add(seagull.velocity.clone().multiplyScalar(delta));
-                    if (seagull.landingStage === 'descent' &&
-                        seagull.restPerchTarget.isGroundPerch &&
-                        !seagull.restPerchTarget.isWaterPerch) {
-                        const groundHeight = Math.max(
-                            getBirdGroundHeight(nextPosition.x, nextPosition.z),
-                            waterLevel + 0.5
-                        );
-                        nextPosition.y = Math.max(
-                            nextPosition.y,
-                            groundHeight + seagull.mesh.userData.perchHeight + 0.08
-                        );
-                    }
-                    seagull.mesh.position.copy(nextPosition);
+                    const stepDistance = Math.min(toLanding.length(), speed * delta);
+                    seagull.velocity.copy(toLanding.setLength(speed));
+                    seagull.mesh.position.addScaledVector(
+                        seagull.velocity,
+                        stepDistance / speed
+                    );
                     faceBirdHorizontally(seagull);
                     continue;
                 }
