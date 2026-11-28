@@ -7888,10 +7888,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         }
                         bird.approachSpeed = Math.min(
                             birdFlightSpeed,
-                            Math.max(2, toPerch.length() * 1.5)
+                            Math.max(0.5, toPerch.length() * 1.5)
                         );
-                        toPerch.setLength(bird.approachSpeed);
-                        bird.velocity.lerp(toPerch, Math.min(1, delta * 1.2));
+                        bird.velocity.copy(toPerch.setLength(bird.approachSpeed));
                     }
                 } else if (bird.flightMode === 'fleeing' && world.time < (bird.fleeUntil || 0)) {
                     bird.velocity.y = 0;
