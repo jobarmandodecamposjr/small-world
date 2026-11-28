@@ -7800,19 +7800,17 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 depthWrite: false
             });
             const mesh = new THREE.Mesh(rainPuddleGeometry, material);
-            const width = 0.175 + Math.random() * 0.225;
-            const depth = 0.1 + Math.random() * 0.15;
+            const radius = 0.15 + Math.random() * 0.15;
             mesh.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI);
             mesh.position.set(x, y + 0.025, z);
-            mesh.scale.set(width, depth, 1);
+            mesh.scale.set(radius, radius, 1);
             mesh.renderOrder = 1;
             scene.add(mesh);
             rainPuddles.push({
                 mesh,
                 age: 0,
                 lifetime: 1 + Math.random() * (2 / 3),
-                width,
-                depth
+                radius
             });
         }
 
@@ -7831,7 +7829,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const fadeOut = Math.min(1, (puddle.lifetime - puddle.age) / 0.4);
                 puddle.mesh.material.opacity = 0.45 * fadeIn * fadeOut;
                 const scale = 0.7 + 0.3 * fadeIn;
-                puddle.mesh.scale.set(puddle.width * scale, puddle.depth * scale, 1);
+                puddle.mesh.scale.set(puddle.radius * scale, puddle.radius * scale, 1);
             }
 
             if (rainIntensity > 0.05) {
