@@ -7735,15 +7735,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
-        function isBucketExposedToRain(bucketBody) {
-            const openingY = bucketBody.position.y + 0.12;
-
+        function isPositionExposedToRain(x, z, y) {
             return !placedConstructionBodies.some(body => {
                 const dimensions = body.userData?.dimensions;
-                if (!dimensions || body.position.y - dimensions.height / 2 <= openingY) return false;
+                if (!dimensions || body.position.y - dimensions.height / 2 <= y) return false;
 
-                let dx = bucketBody.position.x - body.position.x;
-                let dz = bucketBody.position.z - body.position.z;
+                let dx = x - body.position.x;
+                let dz = z - body.position.z;
                 if (Math.abs(dx) > worldSize / 2) dx -= Math.sign(dx) * worldSize;
                 if (Math.abs(dz) > worldSize / 2) dz -= Math.sign(dz) * worldSize;
 
@@ -7758,6 +7756,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 return Math.abs(localPosition.x) <= dimensions.width / 2 &&
                     Math.abs(localPosition.z) <= dimensions.depth / 2;
             });
+        }
+
+        function isBucketExposedToRain(bucketBody) {
+            return isPositionExposedToRain(
+                bucketBody.position.x,
+                bucketBody.position.z,
+                bucketBody.position.y + 0.12
+            );
         }
 
         function updateBucketFilling(delta) {
@@ -7780,6 +7786,68 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             });
         }
 
+        function extinguishFire(body) {
+            body.userData.isOn = false;
+            if (body.userData.fireGroup) body.userData.fireGroup.visible = false;
+            if (body.userData.fireLight) body.userData.fireLight.visible = false;
+            if (currentFuelBody === body) updateFuelUI();
+            if (openedFurnace === body && currentCraftingMenuType === 'furnace') {
+                updateCraftingDisplay('furnace');
+            }
+            if (openedStill === body && currentCraftingMenuType === 'distiller') {
+                updateCraftingDisplay('distiller');
+            }
+        }
+
+        function getRainPuddleSurfaceHeight(x, z, groundHeight) {
+            let surfaceHeight = groundHeight > waterLevel + 0.5 ? groundHeight : null;
+            const bodies = [
+                ...placedConstructionBodies,
+                ...collectibleBoxes.map(({ body }) => body)
+            ];
+
+            for (const body of bodies) {
+                const dimensions = body.userData?.dimensions;
+                if (!dimensions ||
+                    !Number.isFinite(dimensions.width) ||
+                    !Number.isFinite(dimensions.height) ||
+                    !Number.isFinite(dimensions.depth)) {
+                    continue;
+                }
+
+                let dx = x - body.position.x;
+                let dz = z - body.position.z;
+                if (Math.abs(dx) > worldSize / 2) dx -= Math.sign(dx) * worldSize;
+                if (Math.abs(dz) > worldSize / 2) dz -= Math.sign(dz) * worldSize;
+
+                const orientation = new THREE.Quaternion(
+                    body.quaternion.x,
+                    body.quaternion.y,
+                    body.quaternion.z,
+                    body.quaternion.w
+                ).normalize();
+                const topNormal = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
+                if (topNormal.y <= 0.65) continue;
+
+                const topY = body.position.y +
+                    (dimensions.height / 2 - topNormal.x * dx - topNormal.z * dz) / topNormal.y;
+                const localPosition = new THREE.Vector3(
+                    dx,
+                    topY - body.position.y,
+                    dz
+                ).applyQuaternion(orientation.clone().invert());
+                if (Math.abs(localPosition.x) > dimensions.width / 2 ||
+                    Math.abs(localPosition.z) > dimensions.depth / 2 ||
+                    topY <= (surfaceHeight ?? waterLevel + 0.5)) {
+                    continue;
+                }
+
+                surfaceHeight = topY;
+            }
+
+            return surfaceHeight;
+        }
+
         function spawnRainPuddle() {
             const playerPosition = playerBody && playerBody.position;
             const getGroundHeight = window.getActualHeight || window.getSurfaceHeight;
@@ -7789,8 +7857,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const distance = 3 + Math.random() * 18;
             const x = playerPosition.x + Math.cos(angle) * distance;
             const z = playerPosition.z + Math.sin(angle) * distance;
-            const y = getGroundHeight(x, z);
-            if (!Number.isFinite(y) || y <= waterLevel + 0.5) return;
+            const groundHeight = getGroundHeight(x, z);
+            if (!Number.isFinite(groundHeight)) return;
+            const y = getRainPuddleSurfaceHeight(x, z, groundHeight);
+            if (y === null) return;
 
             if (!rainPuddleGeometry) rainPuddleGeometry = new THREE.CircleGeometry(1, 16);
             const material = new THREE.MeshBasicMaterial({
@@ -13087,6 +13157,19 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             // Fuel consumption for held torch
             const heldItemForFuel = beltItems[selectedSlotIndex];
+            if (heldItemForFuel?.name === torchItemName &&
+                heldItemForFuel.isOn &&
+                rainIntensity > 0.05 &&
+                camera) {
+                const torchPosition = camera.getWorldPosition(new THREE.Vector3());
+                if (isPositionExposedToRain(
+                    torchPosition.x,
+                    torchPosition.z,
+                    torchPosition.y - 0.75
+                )) {
+                    heldItemForFuel.isOn = false;
+                }
+            }
             if (heldItemForFuel && heldItemForFuel.name === torchItemName && heldItemForFuel.isOn && !gamePaused) {
                 heldItemForFuel.fuel = Math.max(0, (heldItemForFuel.fuel || 0) - (0.02 * delta));
                 if (heldItemForFuel.fuel <= 0) {
@@ -13098,6 +13181,22 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             if (typeof activeCampfires !== 'undefined') {
                 const playerPos = playerBody ? playerBody.position : null;
                 activeCampfires.forEach(cf => {
+                    if (cf.userData.isOn &&
+                        rainIntensity > 0.05 &&
+                        (cf.userData.type === campfireItemName ||
+                            cf.userData.type === torchItemName)) {
+                        const fireHeight = cf.userData.type === torchItemName
+                            ? 1.0
+                            : 0.9;
+                        if (isPositionExposedToRain(
+                            cf.position.x,
+                            cf.position.z,
+                            cf.position.y + fireHeight
+                        )) {
+                            extinguishFire(cf);
+                        }
+                    }
+
                     // Fuel consumption
                     if (cf.userData.isOn) {
                         const fuelConsumptionRate = cf.userData.type === torchItemName ? 0.02 : 0.1;
