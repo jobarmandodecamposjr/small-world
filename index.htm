@@ -6454,11 +6454,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const angle = Math.random() * Math.PI * 2;
                 const radius = floating
                     ? 205 + Math.random() * 25
-                    : 125 + Math.random() * 25;
+                    : 112 + Math.random() * 36;
                 const x = Math.cos(angle) * radius;
                 const z = Math.sin(angle) * radius;
-                const isWater = waterMatrix ? hasWaterAt(x, z) : floating;
-                if (floating ? !isWater : isWater) continue;
+                if (floating && waterMatrix && !hasWaterAt(x, z)) continue;
                 const y = floating ? waterLevel : getBirdGroundHeight(x, z);
                 if (!floating && (y <= waterLevel + 3 || y > waterLevel + 10)) continue;
 
