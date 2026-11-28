@@ -6451,11 +6451,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         function findSeagullBeachRestTarget(start) {
             for (let attempt = 0; attempt < 36; attempt++) {
                 const angle = Math.random() * Math.PI * 2;
-                const radius = 145 + Math.random() * 20;
+                const radius = 125 + Math.random() * 25;
                 const x = Math.cos(angle) * radius;
                 const z = Math.sin(angle) * radius;
                 const y = getBirdGroundHeight(x, z);
-                if (y <= waterLevel + 2 || y > waterLevel + 6 ||
+                if (y <= waterLevel + 3 || y > waterLevel + 10 ||
                     (waterMatrix && hasWaterAt(x, z))) continue;
 
                 const target = {
@@ -6474,6 +6474,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             ensureSeagullPopulation();
             for (const seagull of seagulls) {
                 seagull.mesh.scale.setScalar(seagull.mesh.userData.heightScale);
+                seagull.mesh.visible = true;
                 updateBirdHeadLook(seagull, delta);
 
                 if (seagull.state === 'perched') {
@@ -6508,7 +6509,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const landingPosition = seagull.restPerchTarget.position.clone();
                     landingPosition.y = Math.max(
                         landingPosition.y,
-                        waterLevel + 0.5
+                        waterLevel + 1.5
                     ) + seagull.mesh.userData.perchHeight;
                     const toLanding = landingPosition.sub(seagull.mesh.position);
                     if (toLanding.length() < 0.75) {
@@ -6530,7 +6531,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     nextPosition.y = Math.max(
                         nextPosition.y,
                         groundHeight + seagull.mesh.userData.perchHeight,
-                        waterLevel + seagull.mesh.userData.perchHeight + 0.5
+                        waterLevel + seagull.mesh.userData.perchHeight + 1.5
                     );
                     if (isBirdFlightSegmentBlocked(previousPosition, nextPosition, seagull.restPerchTarget)) {
                         seagull.restPerchTarget = null;
