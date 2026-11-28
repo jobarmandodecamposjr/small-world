@@ -1703,8 +1703,8 @@
         const birdPopulation = 11;
         const seagullPopulation = 11;
         const birdIslandBoundary = 185;
-        const seagullInnerRadius = 150;
-        const seagullOuterRadius = 280;
+        const seagullInnerRadius = 165;
+        const seagullOuterRadius = 235;
         const birdPlayerFleeDistance = 10 / 3;
         const birdFlightSpeed = 16;
         const birdMaxAltitude = 80;
@@ -6656,6 +6656,22 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 .multiplyScalar(birdFlightSpeed);
         }
 
+        function setBirdTakeoffDirection(bird, perchTarget) {
+            const targetPosition = perchTarget?.position;
+            let awayX = targetPosition ? bird.mesh.position.x - targetPosition.x : 0;
+            let awayZ = targetPosition ? bird.mesh.position.z - targetPosition.z : 0;
+            if (awayX * awayX + awayZ * awayZ < 0.001) {
+                const angle = Math.random() * Math.PI * 2;
+                awayX = Math.cos(angle);
+                awayZ = Math.sin(angle);
+            }
+
+            const direction = new THREE.Vector3(awayX, 0.45, awayZ).normalize();
+            bird.wanderAngle = Math.atan2(direction.z, direction.x);
+            bird.nextWanderAt = world.time + 2 + Math.random() * 5;
+            bird.velocity.copy(direction.multiplyScalar(birdFlightSpeed));
+        }
+
         function getBirdDayFlightDuration() {
             return 20 + Math.random() * 15;
         }
@@ -6925,7 +6941,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const body = bird.takeoffClearanceBody;
             if (!body) return null;
 
-            const bounds = getBirdObjectBounds(body)?.expandByScalar(0.16);
+            const clearance = Math.max(0.16, bird.mesh.userData.perchHeight + 0.1);
+            const bounds = getBirdObjectBounds(body)?.expandByScalar(clearance);
             if (!bounds?.containsPoint(bird.mesh.position)) {
                 bird.takeoffClearanceBody = null;
                 return null;
@@ -7852,7 +7869,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     bird.flightMode = 'wandering';
                     bird.nextRestAt = world.time + getBirdDayFlightDuration();
                     setBirdPerchedPose(bird, false);
-                    setBirdWanderDirection(bird);
+                    setBirdTakeoffDirection(bird, perchTarget);
                 }
 
                 const perchTarget = bird.sleepingAtNest
