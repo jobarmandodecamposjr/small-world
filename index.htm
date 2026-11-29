@@ -6949,8 +6949,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const flipper = new THREE.Group();
                     flipper.position.set(side * 0.27, 0.1, end * 0.29);
                     const paddle = new THREE.Mesh(sphereGeometry, turtleMaterials.skin);
-                    paddle.scale.set(0.14, 0.075, 0.2);
-                    paddle.position.z = end * 0.08;
+                    paddle.scale.set(0.2, 0.075, 0.14);
+                    paddle.position.x = side * 0.08;
                     flipper.add(paddle);
                     turtle.add(flipper);
                     flippers.push({ pivot: flipper, side, end });
@@ -6986,35 +6986,37 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     mesh,
                     target: null,
                     nextTargetAt: world.time + Math.random() * 3,
-                    nextTargetWater: !isSwimming,
-                    isSwimming
+                    isSwimming,
+                    isReturningToLand: false
                 });
             }
         }
 
-        function setTurtleWanderTarget(turtle) {
+        function setTurtleWanderTarget(
+            turtle,
+            targetWater = Math.random() < 0.5,
+            returnToLand = false
+        ) {
             const currentAngle = Math.atan2(turtle.mesh.position.z, turtle.mesh.position.x);
-            const targetWater = turtle.nextTargetWater;
-            const minRadius = targetWater ? beachRadius + 20 : beachRadius - 30;
-            const radiusRange = targetWater ? 120 : 65;
 
             for (let attempt = 0; attempt < 48; attempt++) {
-                const angleRange = attempt < 32 ? 0.9 : Math.PI * 1.5;
-                const angle = currentAngle + (Math.random() - 0.5) * angleRange;
-                const radius = minRadius + Math.random() * radiusRange;
+                const angle = returnToLand
+                    ? currentAngle + (Math.random() - 0.5) * 0.8
+                    : Math.random() * Math.PI * 2;
+                const radius = returnToLand
+                    ? 100 + Math.random() * (beachRadius - 120)
+                    : Math.sqrt(Math.random()) * 430;
                 const x = Math.cos(angle) * radius;
                 const z = Math.sin(angle) * radius;
                 const groundHeight = getBirdGroundHeight(x, z);
                 const isWater = hasWaterAt(x, z) && groundHeight <= waterLevel + 0.2;
                 if (isWater !== targetWater ||
-                    (!isWater && (groundHeight <= waterLevel + 0.2 ||
-                        groundHeight > waterLevel + 10))) {
+                    (!isWater && groundHeight <= waterLevel + 0.2)) {
                     continue;
                 }
 
                 turtle.target = new THREE.Vector3(x, groundHeight, z);
-                turtle.nextTargetWater = !targetWater;
-                turtle.nextTargetAt = world.time + 24 + Math.random() * 18;
+                turtle.nextTargetAt = world.time + 120 + Math.random() * 120;
                 return true;
             }
 
@@ -7023,14 +7025,36 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             return false;
         }
 
-        function updateTurtles(delta) {
+        function updateTurtles(delta, isNight = false) {
             ensureTurtlePopulation();
             for (const turtle of turtles) {
                 const position = turtle.mesh.position;
+                if (isNight && !turtle.isSwimming) {
+                    turtle.target = null;
+                    turtle.isReturningToLand = false;
+                    turtle.mesh.userData.flippers.forEach(({ pivot }) => {
+                        pivot.rotation.y = 0;
+                        pivot.rotation.z = 0;
+                    });
+                    continue;
+                }
+
+                if (isNight && !turtle.isReturningToLand) {
+                    turtle.isReturningToLand = true;
+                    turtle.target = null;
+                } else if (!isNight && turtle.isReturningToLand) {
+                    turtle.isReturningToLand = false;
+                    turtle.target = null;
+                }
+
                 if (!turtle.target ||
                     world.time >= turtle.nextTargetAt ||
                     Math.hypot(turtle.target.x - position.x, turtle.target.z - position.z) < 1.5) {
-                    if (!setTurtleWanderTarget(turtle)) continue;
+                    if (!setTurtleWanderTarget(
+                        turtle,
+                        turtle.isReturningToLand ? false : undefined,
+                        turtle.isReturningToLand
+                    )) continue;
                 }
 
                 const dx = turtle.target.x - position.x;
@@ -7073,8 +7097,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const gait = Math.sin(world.time * (isSwimming ? 12 : 7) +
                     turtle.mesh.userData.animationOffset) * swimMotion;
                 turtle.mesh.userData.flippers.forEach(({ pivot, side, end }) => {
-                    pivot.rotation.x = gait * end;
-                    pivot.rotation.z = side * gait * 0.35;
+                    pivot.rotation.y = side * end * gait;
+                    pivot.rotation.z = 0;
                 });
             }
         }
@@ -16039,7 +16063,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 updateBirds(delta, despawnDist, sunAltitude <= 0);
                 updateSeagulls(delta, sunAltitude <= 0);
-                updateTurtles(delta);
+                updateTurtles(delta, sunAltitude <= 0);
             }
 
             // Intensidade local é global agora
