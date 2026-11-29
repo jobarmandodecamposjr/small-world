@@ -6075,7 +6075,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const dist = 5 + Math.random() * (capimRadius * 2 - 5); // Stones can be on beach too
                 const x = Math.cos(angle) * dist;
                 const z = Math.sin(angle) * dist;
-                const y = window.getSurfaceHeight(x, z);
+                const y = window.getActualHeight ? window.getActualHeight(x, z) : window.getSurfaceHeight(x, z);
 
                 if (y > waterLevel + 0.2 && y < 25) {
                     if (!isAreaOccupiedByConstruction(x, z, 1.0) && !isPositionOccupied(x, z, 0.5)) {
@@ -6099,7 +6099,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const dist = 5 + Math.random() * (worldSize / 2 - 5); // Scattered across whole world
                 const x = Math.cos(angle) * dist;
                 const z = Math.sin(angle) * dist;
-                const y = window.getSurfaceHeight(x, z);
+                const y = window.getActualHeight ? window.getActualHeight(x, z) : window.getSurfaceHeight(x, z);
 
                 if (y < 25) { // Any height, including underwater
                     if (!isAreaOccupiedByConstruction(x, z, 1.0) && !isPositionOccupied(x, z, 0.5)) {
