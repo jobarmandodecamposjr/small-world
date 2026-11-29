@@ -6909,8 +6909,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     skin: new THREE.MeshStandardMaterial({ color: 0x658b45, roughness: 0.9 }),
                     shell: new THREE.MeshStandardMaterial({ color: 0x705238, roughness: 0.9 }),
                     shellRim: new THREE.MeshStandardMaterial({ color: 0x463b2b, roughness: 0.95 }),
-                    shellScute: new THREE.MeshStandardMaterial({ color: 0x92704a, roughness: 0.82 }),
-                    shellScuteEdge: new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 0.9 }),
                     belly: new THREE.MeshStandardMaterial({ color: 0xb9a878, roughness: 0.95 }),
                     eye: new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.5 })
                 };
@@ -6937,29 +6935,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             shell.scale.set(0.4, 0.25, 0.5);
             shell.position.y = 0.25;
             turtle.add(shell);
-
-            const scutePositions = [{ x: 0, z: 0 }];
-            for (let i = 0; i < 6; i++) {
-                const angle = i * Math.PI / 3;
-                scutePositions.push({
-                    x: Math.cos(angle) * 0.19,
-                    z: Math.sin(angle) * 0.24
-                });
-            }
-            for (const { x, z } of scutePositions) {
-                const shellTop = 0.25 + 0.25 * Math.sqrt(
-                    Math.max(0, 1 - (x / 0.4) ** 2 - (z / 0.5) ** 2)
-                );
-                const edge = new THREE.Mesh(sphereGeometry, turtleMaterials.shellScuteEdge);
-                edge.scale.set(0.105, 0.018, 0.105);
-                edge.position.set(x, shellTop + 0.004, z);
-                turtle.add(edge);
-
-                const plate = new THREE.Mesh(sphereGeometry, turtleMaterials.shellScute);
-                plate.scale.set(0.086, 0.014, 0.086);
-                plate.position.set(x, shellTop + 0.018, z);
-                turtle.add(plate);
-            }
 
             const head = new THREE.Mesh(sphereGeometry, turtleMaterials.skin);
             head.scale.set(0.16, 0.14, 0.2);
