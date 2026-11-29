@@ -6967,7 +6967,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             turtle.userData.flippers = flippers;
             turtle.userData.eyes = eyes;
             turtle.userData.animationOffset = Math.random() * Math.PI * 2;
-            turtle.scale.setScalar(0.8);
+            turtle.scale.setScalar(1.15);
             return turtle;
         }
 
@@ -6979,13 +6979,35 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             while (turtles.length < turtlePopulation) {
                 const index = turtles.length;
-                const angle = index * Math.PI * 2 / turtlePopulation +
-                    (Math.random() - 0.5) * 0.4;
-                const radius = beachRadius + (Math.random() - 0.5) * 35;
-                const x = Math.cos(angle) * radius;
-                const z = Math.sin(angle) * radius;
-                const groundHeight = getBirdGroundHeight(x, z);
-                const isSwimming = hasWaterAt(x, z) && groundHeight <= waterLevel + 0.2;
+                let x = 0;
+                let z = 0;
+                let groundHeight = waterLevel;
+                let isSwimming = false;
+
+                for (let attempt = 0; attempt < 80; attempt++) {
+                    const angle = index * Math.PI * 2 / turtlePopulation +
+                        (Math.random() - 0.5) * 1.2;
+                    const radius = camera
+                        ? 35 + Math.random() * 185
+                        : beachRadius + (Math.random() - 0.5) * 35;
+                    const cameraX = camera ? camera.position.x : 0;
+                    const cameraZ = camera ? camera.position.z : 0;
+                    const candidateX = cameraX + Math.cos(angle) * radius;
+                    const candidateZ = cameraZ + Math.sin(angle) * radius;
+                    const candidateHeight = getBirdGroundHeight(candidateX, candidateZ);
+                    const candidateSwimming = hasWaterAt(candidateX, candidateZ) &&
+                        candidateHeight <= waterLevel + 0.2;
+
+                    if (attempt === 79 ||
+                        (index < 2 ? !candidateSwimming : true)) {
+                        x = candidateX;
+                        z = candidateZ;
+                        groundHeight = candidateHeight;
+                        isSwimming = candidateSwimming;
+                        break;
+                    }
+                }
+
                 const mesh = createTurtleMesh();
                 mesh.position.set(x, isSwimming ? waterLevel : groundHeight, z);
                 scene.add(mesh);
@@ -17490,6 +17512,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 scene.remove(seagulls[i].mesh);
             }
             seagulls.length = 0;
+            for (let i = turtles.length - 1; i >= 0; i--) {
+                scene.remove(turtles[i].mesh);
+            }
+            turtles.length = 0;
 
             // Limpa construções colocadas
             for (let i = placedConstructionBodies.length - 1; i >= 0; i--) {
