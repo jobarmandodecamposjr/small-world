@@ -2598,6 +2598,11 @@
             const collectibleIndex = collectibleBoxes.findIndex(box => box.body === currentOptionsChest);
             if (collectibleIndex > -1) {
                 const collectibleToRemove = collectibleBoxes[collectibleIndex];
+                wakeTurtlesNearPosition(
+                    currentOptionsChest.position.x,
+                    currentOptionsChest.position.z,
+                    4
+                );
                 if (collectibleToRemove.body && collectibleToRemove.body.world) {
                     world.removeBody(collectibleToRemove.body);
                 }
@@ -6904,6 +6909,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     skin: new THREE.MeshStandardMaterial({ color: 0x658b45, roughness: 0.9 }),
                     shell: new THREE.MeshStandardMaterial({ color: 0x705238, roughness: 0.9 }),
                     shellRim: new THREE.MeshStandardMaterial({ color: 0x463b2b, roughness: 0.95 }),
+                    shellScute: new THREE.MeshStandardMaterial({ color: 0x92704a, roughness: 0.82 }),
+                    shellScuteEdge: new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 0.9 }),
                     belly: new THREE.MeshStandardMaterial({ color: 0xb9a878, roughness: 0.95 }),
                     eye: new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.5 })
                 };
@@ -6931,16 +6938,41 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             shell.position.y = 0.25;
             turtle.add(shell);
 
+            const scutePositions = [{ x: 0, z: 0 }];
+            for (let i = 0; i < 6; i++) {
+                const angle = i * Math.PI / 3;
+                scutePositions.push({
+                    x: Math.cos(angle) * 0.19,
+                    z: Math.sin(angle) * 0.24
+                });
+            }
+            for (const { x, z } of scutePositions) {
+                const shellTop = 0.25 + 0.25 * Math.sqrt(
+                    Math.max(0, 1 - (x / 0.4) ** 2 - (z / 0.5) ** 2)
+                );
+                const edge = new THREE.Mesh(sphereGeometry, turtleMaterials.shellScuteEdge);
+                edge.scale.set(0.105, 0.018, 0.105);
+                edge.position.set(x, shellTop + 0.004, z);
+                turtle.add(edge);
+
+                const plate = new THREE.Mesh(sphereGeometry, turtleMaterials.shellScute);
+                plate.scale.set(0.086, 0.014, 0.086);
+                plate.position.set(x, shellTop + 0.018, z);
+                turtle.add(plate);
+            }
+
             const head = new THREE.Mesh(sphereGeometry, turtleMaterials.skin);
             head.scale.set(0.16, 0.14, 0.2);
             head.position.set(0, 0.17, -0.51);
             turtle.add(head);
 
+            const eyes = [];
             for (const side of [-1, 1]) {
                 const eye = new THREE.Mesh(sphereGeometry, turtleMaterials.eye);
                 eye.scale.set(0.035, 0.035, 0.035);
                 eye.position.set(side * 0.11, 0.22, -0.64);
                 turtle.add(eye);
+                eyes.push(eye);
             }
 
             const flippers = [];
@@ -6958,6 +6990,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
 
             turtle.userData.flippers = flippers;
+            turtle.userData.eyes = eyes;
             turtle.userData.animationOffset = Math.random() * Math.PI * 2;
             turtle.scale.setScalar(0.8);
             return turtle;
@@ -6987,8 +7020,30 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     target: null,
                     nextTargetAt: world.time + Math.random() * 3,
                     isSwimming,
-                    isReturningToLand: false
+                    isReturningToLand: false,
+                    isSleeping: false,
+                    isSeekingSleepSpot: false,
+                    isPausing: false,
+                    pauseUntil: 0,
+                    nextPauseAt: world.time + 10 + Math.random() * 20
                 });
+            }
+        }
+
+        function wakeTurtlesNearPosition(x, z, radius) {
+            for (const turtle of turtles) {
+                if (!turtle.isSleeping) continue;
+
+                const dx = Math.abs(turtle.mesh.position.x - x) % worldSize;
+                const dz = Math.abs(turtle.mesh.position.z - z) % worldSize;
+                const wrappedDx = Math.min(dx, worldSize - dx);
+                const wrappedDz = Math.min(dz, worldSize - dz);
+                if (Math.hypot(wrappedDx, wrappedDz) > radius + 1) continue;
+
+                turtle.isSleeping = false;
+                turtle.isSeekingSleepSpot = true;
+                turtle.target = null;
+                turtle.nextTargetAt = world.time;
             }
         }
 
@@ -7014,6 +7069,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     (!isWater && groundHeight <= waterLevel + 0.2)) {
                     continue;
                 }
+                if (returnToLand && Math.hypot(
+                    x - turtle.mesh.position.x,
+                    z - turtle.mesh.position.z
+                ) < 12) continue;
 
                 turtle.target = new THREE.Vector3(x, groundHeight, z);
                 turtle.nextTargetAt = world.time + 120 + Math.random() * 120;
@@ -7029,7 +7088,17 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             ensureTurtlePopulation();
             for (const turtle of turtles) {
                 const position = turtle.mesh.position;
-                if (isNight && !turtle.isSwimming) {
+                turtle.mesh.userData.eyes.forEach(eye => {
+                    eye.scale.y = THREE.MathUtils.lerp(
+                        eye.scale.y,
+                        0.035 * (turtle.isSleeping ? 0.08 : 1),
+                        Math.min(1, delta * 8)
+                    );
+                });
+
+                if (isNight && !turtle.isSwimming && !turtle.isSeekingSleepSpot) {
+                    turtle.isSleeping = true;
+                    turtle.isPausing = false;
                     turtle.target = null;
                     turtle.isReturningToLand = false;
                     turtle.mesh.userData.flippers.forEach(({ pivot }) => {
@@ -7039,12 +7108,49 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     continue;
                 }
 
-                if (isNight && !turtle.isReturningToLand) {
+                if (isNight && turtle.isSwimming && !turtle.isReturningToLand) {
                     turtle.isReturningToLand = true;
                     turtle.target = null;
-                } else if (!isNight && turtle.isReturningToLand) {
+                } else if (!isNight && (
+                    turtle.isReturningToLand ||
+                    turtle.isSeekingSleepSpot ||
+                    turtle.isSleeping
+                )) {
                     turtle.isReturningToLand = false;
+                    turtle.isSeekingSleepSpot = false;
+                    turtle.isSleeping = false;
                     turtle.target = null;
+                }
+
+                if (isNight && turtle.isSeekingSleepSpot && turtle.target &&
+                    Math.hypot(turtle.target.x - position.x, turtle.target.z - position.z) < 1.5) {
+                    turtle.isSeekingSleepSpot = false;
+                    turtle.isSleeping = true;
+                    turtle.target = null;
+                    turtle.mesh.userData.flippers.forEach(({ pivot }) => {
+                        pivot.rotation.y = 0;
+                        pivot.rotation.z = 0;
+                    });
+                    continue;
+                }
+
+                if (!isNight) {
+                    if (turtle.isPausing) {
+                        if (world.time < turtle.pauseUntil) continue;
+                        turtle.isPausing = false;
+                        turtle.nextPauseAt = world.time + 12 + Math.random() * 24;
+                        turtle.target = null;
+                    } else if (!turtle.isReturningToLand &&
+                        world.time >= turtle.nextPauseAt) {
+                        turtle.isPausing = true;
+                        turtle.pauseUntil = world.time + 1.5 + Math.random() * 3.5;
+                        turtle.target = null;
+                        turtle.mesh.userData.flippers.forEach(({ pivot }) => {
+                            pivot.rotation.y = 0;
+                            pivot.rotation.z = 0;
+                        });
+                        continue;
+                    }
                 }
 
                 if (!turtle.target ||
@@ -7052,8 +7158,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     Math.hypot(turtle.target.x - position.x, turtle.target.z - position.z) < 1.5) {
                     if (!setTurtleWanderTarget(
                         turtle,
-                        turtle.isReturningToLand ? false : undefined,
-                        turtle.isReturningToLand
+                        turtle.isReturningToLand || turtle.isSeekingSleepSpot
+                            ? false
+                            : undefined,
+                        turtle.isReturningToLand || turtle.isSeekingSleepSpot
                     )) continue;
                 }
 
@@ -9815,6 +9923,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         window.mounds = mounds;
 
         function updateIslandGeometry(affectedMound = null) {
+            if (affectedMound?.position) {
+                const affectedRadius = Math.max(
+                    3,
+                    (affectedMound.radius || 0) * worldSize / (hfGridSize - 1)
+                );
+                wakeTurtlesNearPosition(
+                    affectedMound.position.x,
+                    affectedMound.position.z,
+                    affectedRadius
+                );
+            }
+
             // Inicializa a matriz se necessário
             if (!currentHfMatrix || currentHfMatrix.length !== hfGridSize) {
                 currentHfMatrix = new Array(hfGridSize);
@@ -12469,6 +12589,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
 
                 const collectibleIndex = collectibleBoxes.findIndex(box => box.body === clickedBody);
+                wakeTurtlesNearPosition(clickedBody.position.x, clickedBody.position.z, 4);
                 if (collectibleIndex > -1) {
                     const collectibleToRemove = collectibleBoxes[collectibleIndex];
 
@@ -13339,6 +13460,20 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 // Process batched terrain updates
                 const uniqueMounds = [...new Set(terrainAffectedMounds)];
                 scareBirdsFromTerrainChange(uniqueMounds);
+                if (uniqueMounds.length > 1) {
+                    for (const mound of uniqueMounds) {
+                        if (!mound.position) continue;
+                        const affectedRadius = Math.max(
+                            3,
+                            (mound.radius || 0) * worldSize / (hfGridSize - 1)
+                        );
+                        wakeTurtlesNearPosition(
+                            mound.position.x,
+                            mound.position.z,
+                            affectedRadius
+                        );
+                    }
+                }
                 // Call once for all mounds. If only one mound, pass it for visual optimization.
                 updateIslandGeometry(uniqueMounds.length === 1 ? uniqueMounds[0] : null);
 
@@ -13771,6 +13906,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         let position;
                         if (destroyTargetBody) {
                             position = destroyTargetBody.position.clone();
+                            wakeTurtlesNearPosition(position.x, position.z, 4);
                             const bodyIndex = placedConstructionBodies.indexOf(destroyTargetBody);
                             const collectibleIndex = collectibleBoxes.findIndex(box => box.body === destroyTargetBody);
                             let itemsToDrop = [];
