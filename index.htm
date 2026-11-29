@@ -7022,6 +7022,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     isSeekingSleepSpot: false,
                     isPausing: false,
                     pauseUntil: 0,
+                    avoidSide: Math.random() < 0.5 ? -1 : 1,
+                    avoidUntil: 0,
                     nextPauseAt: world.time + 10 + Math.random() * 20
                 });
             }
@@ -7079,6 +7081,180 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             turtle.nextTargetAt = world.time + 4;
             turtle.target = null;
             return false;
+        }
+
+        function getWrappedTurtleObjectPosition(body, turtlePosition) {
+            if (!body?.position) return null;
+
+            let x = body.position.x;
+            let z = body.position.z;
+            let dx = x - turtlePosition.x;
+            let dz = z - turtlePosition.z;
+            if (Math.abs(dx) > worldSize / 2) x -= Math.sign(dx) * worldSize;
+            if (Math.abs(dz) > worldSize / 2) z -= Math.sign(dz) * worldSize;
+            return { x, z, y: body.position.y };
+        }
+
+        function getTurtleObstacleBounds(body, turtlePosition) {
+            const position = getWrappedTurtleObjectPosition(body, turtlePosition);
+            if (!position) return null;
+
+            const dimensions = body.userData?.dimensions;
+            if (dimensions &&
+                Number.isFinite(dimensions.width) &&
+                Number.isFinite(dimensions.height) &&
+                Number.isFinite(dimensions.depth)) {
+                return {
+                    minX: position.x - dimensions.width / 2,
+                    maxX: position.x + dimensions.width / 2,
+                    minY: position.y - dimensions.height / 2,
+                    maxY: position.y + dimensions.height / 2,
+                    minZ: position.z - dimensions.depth / 2,
+                    maxZ: position.z + dimensions.depth / 2
+                };
+            }
+
+            const shape = body.shapes?.[0];
+            if (shape?.halfExtents) {
+                return {
+                    minX: position.x - shape.halfExtents.x,
+                    maxX: position.x + shape.halfExtents.x,
+                    minY: position.y - shape.halfExtents.y,
+                    maxY: position.y + shape.halfExtents.y,
+                    minZ: position.z - shape.halfExtents.z,
+                    maxZ: position.z + shape.halfExtents.z
+                };
+            }
+            if (shape?.radius) {
+                return {
+                    minX: position.x - shape.radius,
+                    maxX: position.x + shape.radius,
+                    minY: position.y - shape.radius,
+                    maxY: position.y + shape.radius,
+                    minZ: position.z - shape.radius,
+                    maxZ: position.z + shape.radius
+                };
+            }
+
+            const entry = collectibleBoxes.find(box => box.body === body);
+            const mesh = entry?.mesh;
+            if (mesh?.geometry) {
+                const scale = mesh.scale;
+                const halfWidth = Math.abs(scale.x) * 0.5;
+                const halfHeight = Math.abs(scale.y) * 0.5;
+                const halfDepth = Math.abs(scale.z) * 0.5;
+                return {
+                    minX: position.x - halfWidth,
+                    maxX: position.x + halfWidth,
+                    minY: position.y - halfHeight,
+                    maxY: position.y + halfHeight,
+                    minZ: position.z - halfDepth,
+                    maxZ: position.z + halfDepth
+                };
+            }
+
+            return null;
+        }
+
+        function isTurtlePositionBlocked(turtlePosition, x, z, surfaceHeight, radius = 0.75) {
+            const y = surfaceHeight;
+            const objects = [
+                ...placedConstructionBodies,
+                ...collectibleBoxes.map(entry => entry.body)
+            ];
+
+            if (playerBody) objects.push(playerBody);
+
+            for (const body of objects) {
+                if (!body?.position || body === playerBody && !body.userData) continue;
+                const bounds = getTurtleObstacleBounds(body, turtlePosition);
+                if (!bounds) continue;
+
+                if (y + 0.35 < bounds.minY || y - 0.25 > bounds.maxY) continue;
+                if (x + radius >= bounds.minX &&
+                    x - radius <= bounds.maxX &&
+                    z + radius >= bounds.minZ &&
+                    z - radius <= bounds.maxZ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function isTurtleSegmentBlocked(turtle, startX, startZ, endX, endZ, surfaceHeight) {
+            const samples = 8;
+            for (let i = 1; i <= samples; i++) {
+                const t = i / samples;
+                const x = startX + (endX - startX) * t;
+                const z = startZ + (endZ - startZ) * t;
+                if (isTurtlePositionBlocked(
+                    turtle.mesh.position,
+                    x,
+                    z,
+                    surfaceHeight,
+                    0.75
+                )) return true;
+            }
+            return false;
+        }
+
+        function findSafeTurtleStep(turtle, dx, dz, travelDistance) {
+            if (travelDistance < 0.001) return null;
+
+            const position = turtle.mesh.position;
+            const desiredAngle = Math.atan2(dz, dx);
+            const preferredSide = turtle.avoidSide || (Math.random() < 0.5 ? -1 : 1);
+            const angleCandidates = [0];
+
+            for (let step = 1; step <= 6; step++) {
+                for (const side of [preferredSide, -preferredSide]) {
+                    angleCandidates.push(step * Math.PI / 8 * side);
+                }
+            }
+            angleCandidates.push(Math.PI);
+
+            for (const angleOffset of angleCandidates) {
+                const angle = desiredAngle + angleOffset;
+                const stepDistance = travelDistance * (Math.abs(angleOffset) > Math.PI / 2 ? 0.55 : 1);
+                const nextX = position.x + Math.cos(angle) * stepDistance;
+                const nextZ = position.z + Math.sin(angle) * stepDistance;
+                const groundHeight = getBirdGroundHeight(nextX, nextZ);
+                const isSwimming = hasWaterAt(nextX, nextZ) &&
+                    groundHeight <= waterLevel + 0.2;
+
+                let surfaceHeight = isSwimming
+                    ? waterLevel
+                    : (getRainPuddleSurfaceHeight(nextX, nextZ, groundHeight) ?? groundHeight);
+                if (!isSwimming &&
+                    surfaceHeight - position.y > turtleStepHeight) continue;
+
+                if (isTurtleSegmentBlocked(
+                    turtle,
+                    position.x,
+                    position.z,
+                    nextX,
+                    nextZ,
+                    surfaceHeight
+                )) continue;
+
+                if (Math.abs(angleOffset) > 0.001) {
+                    turtle.avoidSide = Math.sign(angleOffset);
+                    turtle.avoidUntil = world.time + 1.5;
+                } else if (world.time > (turtle.avoidUntil || 0)) {
+                    turtle.avoidSide = preferredSide;
+                }
+
+                return {
+                    x: nextX,
+                    z: nextZ,
+                    isSwimming,
+                    surfaceHeight
+                };
+            }
+
+            turtle.target = null;
+            turtle.nextTargetAt = world.time + 1;
+            return null;
         }
 
         function updateTurtles(delta, isNight = false) {
@@ -7169,26 +7345,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 const speed = turtle.isSwimming ? turtleSwimSpeed : turtleWalkSpeed;
                 const travelDistance = Math.min(distance, speed * delta);
-                const nextX = position.x + dx / distance * travelDistance;
-                const nextZ = position.z + dz / distance * travelDistance;
-                const groundHeight = getBirdGroundHeight(nextX, nextZ);
-                const isSwimming = hasWaterAt(nextX, nextZ) &&
-                    groundHeight <= waterLevel + 0.2;
+                const safeStep = findSafeTurtleStep(
+                    turtle,
+                    dx / distance,
+                    dz / distance,
+                    travelDistance
+                );
+                if (!safeStep) continue;
 
-                let surfaceHeight = waterLevel;
-                if (!isSwimming) {
-                    surfaceHeight = getRainPuddleSurfaceHeight(nextX, nextZ, groundHeight) ??
-                        groundHeight;
-                    const maxStep = turtle.isSwimming &&
-                        groundHeight <= waterLevel + 2
-                        ? 2
-                        : turtleStepHeight;
-                    if (surfaceHeight - position.y > maxStep) {
-                        turtle.target = null;
-                        turtle.nextTargetAt = world.time;
-                        continue;
-                    }
-                }
+                const nextX = safeStep.x;
+                const nextZ = safeStep.z;
+                const isSwimming = safeStep.isSwimming;
+                const surfaceHeight = safeStep.surfaceHeight;
 
                 position.x = nextX;
                 position.z = nextZ;
