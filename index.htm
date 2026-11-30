@@ -1728,6 +1728,7 @@
         let fishEyeGeometry, fishPupilGeometry, fishPupilMaterial;
         const fishBodyGeometries = [];
         const fishMaterials = [];
+        const fishForwardDirection = new THREE.Vector3(0, 0, -1);
 
         const islandAmbientUrl = "https://dl.dropbox.com/scl/fi/3dolt8qlwr3rh51j5oy4l/wind_island_nature_t_-2-1774031396110.mp3?rlkey=u6kc916o88hg0f1tqf7kfkp52&st=yktjz581&dl=1";
         const jumpCollectUrl = "https://dl.dropbox.com/scl/fi/sjpuxweazroikuidy9zxd/jump_from_the_grass.mp3?rlkey=rnk2n6irrt9lys5twbwcsd8g9&st=ck8xzpsg&dl=1";
@@ -6973,8 +6974,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 fishPectoralFinGeometry = new THREE.ShapeGeometry(pectoralShape);
                 fishPectoralFinGeometry.rotateX(-Math.PI / 2);
 
-                fishEyeGeometry = new THREE.SphereGeometry(0.055, 8, 6);
-                fishPupilGeometry = new THREE.SphereGeometry(0.027, 6, 4);
+                fishEyeGeometry = new THREE.SphereGeometry(0.035, 8, 6);
+                fishPupilGeometry = new THREE.SphereGeometry(0.019, 6, 4);
                 fishPupilMaterial = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.42 });
 
                 const tailShapes = [
@@ -7011,12 +7012,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
             const { body: bodyMaterial, fin: finMaterial, accent: accentMaterial } = materials;
             const size = species.size;
-            const width = size * THREE.MathUtils.clamp(species.form[0], 0.22, 0.34);
-            const height = size * THREE.MathUtils.clamp(species.form[1], 0.2, 0.34);
-            const length = size * THREE.MathUtils.clamp(species.form[2], 0.42, 0.62);
+            const width = size * THREE.MathUtils.clamp(species.form[0], 0.22, 0.34) * 0.72;
+            const height = size * THREE.MathUtils.clamp(species.form[1], 0.2, 0.34) * 0.7;
+            const length = size * THREE.MathUtils.clamp(species.form[2], 0.42, 0.62) * 1.08;
             if (!fishBodyGeometries[speciesIndex]) {
                 const profile = [
-                    [-1, 0.04], [-0.9, 0.34], [-0.72, 0.68], [-0.48, 0.9],
+                    [-1, 0.16], [-0.9, 0.42], [-0.72, 0.72], [-0.48, 0.9],
                     [-0.18, 1], [0.12, 0.94], [0.4, 0.76], [0.65, 0.48],
                     [0.84, 0.2], [1, 0.06]
                 ];
@@ -7094,8 +7095,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 fishMesh.add(pupil);
 
                 const gill = new THREE.Mesh(fishEyeGeometry, accentMaterial);
-                gill.scale.set(0.42, 4.2, 0.55);
-                gill.position.set(side * width * 0.94, 0, -length * 0.32);
+                gill.scale.set(0.18, 1.5, 0.2);
+                gill.position.set(side * width * 0.9, 0, -length * 0.32);
                 fishMesh.add(gill);
             }
 
@@ -7104,7 +7105,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 swimSpeed: 1.2 + Math.random() * 1.5,
                 animationOffset: Math.random() * Math.PI * 2
             };
-            fishMesh.rotation.y = Math.random() * Math.PI * 2;
             return fishMesh;
         }
 
@@ -7138,6 +7138,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             );
             if (target) {
                 swimmingFish.target = target;
+                const direction = target.clone().sub(swimmingFish.mesh.position).normalize();
+                swimmingFish.mesh.quaternion.setFromUnitVectors(fishForwardDirection, direction);
                 swimmingFish.nextTargetAt = world.time + 5 + Math.random() * 8;
                 return;
             }
@@ -7198,6 +7200,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         setFishWanderTarget(swimmingFish);
                     } else {
                         direction.normalize();
+                        mesh.quaternion.setFromUnitVectors(fishForwardDirection, direction);
                         const nextX = mesh.position.x + direction.x * mesh.userData.swimSpeed * delta;
                         const nextZ = mesh.position.z + direction.z * mesh.userData.swimSpeed * delta;
                         if (!hasWaterAt(nextX, nextZ)) {
@@ -7209,7 +7212,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             distance,
                             mesh.userData.swimSpeed * delta
                         ));
-                        mesh.rotation.y = Math.atan2(direction.x, -direction.z);
                     }
                 }
 
