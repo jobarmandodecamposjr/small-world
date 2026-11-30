@@ -1724,7 +1724,9 @@
         let turtleMaterials = null;
         let birdBodyGeom, birdWingGeom, birdTailGeom, birdHeadGeom, birdBeakGeom, birdEyeGeom, birdPupilGeom, birdFootGeom, birdToeGeom;
         let birdPalettes, seagullPalette, birdEyeMat, birdPupilMat, birdBeakMat, birdFootMat;
-        let fishBodyGeometry, fishDorsalFinGeometry, fishTailGeometries, fishEyeGeometry, fishPupilGeometry, fishPupilMaterial;
+        let fishDorsalFinGeometry, fishAnalFinGeometry, fishPectoralFinGeometry, fishTailGeometries;
+        let fishEyeGeometry, fishPupilGeometry, fishPupilMaterial;
+        const fishBodyGeometries = [];
         const fishMaterials = [];
 
         const islandAmbientUrl = "https://dl.dropbox.com/scl/fi/3dolt8qlwr3rh51j5oy4l/wind_island_nature_t_-2-1774031396110.mp3?rlkey=u6kc916o88hg0f1tqf7kfkp52&st=yktjz581&dl=1";
@@ -6942,18 +6944,44 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         ];
 
         function createFishMesh(speciesIndex) {
-            if (!fishBodyGeometry) {
-                fishBodyGeometry = new THREE.SphereGeometry(1, 12, 8);
-                fishDorsalFinGeometry = new THREE.ConeGeometry(0.18, 0.42, 4);
+            if (!fishDorsalFinGeometry) {
+                const dorsalShape = new THREE.Shape();
+                dorsalShape.moveTo(-0.5, 0);
+                dorsalShape.lineTo(0.5, 0);
+                dorsalShape.lineTo(0.28, 0.28);
+                dorsalShape.lineTo(0.05, 0.2);
+                dorsalShape.lineTo(-0.22, 0.34);
+                dorsalShape.closePath();
+                fishDorsalFinGeometry = new THREE.ShapeGeometry(dorsalShape);
+                fishDorsalFinGeometry.rotateY(Math.PI / 2);
+
+                const analShape = new THREE.Shape();
+                analShape.moveTo(-0.38, 0);
+                analShape.lineTo(0.38, 0);
+                analShape.lineTo(0.2, -0.22);
+                analShape.lineTo(-0.1, -0.3);
+                analShape.closePath();
+                fishAnalFinGeometry = new THREE.ShapeGeometry(analShape);
+                fishAnalFinGeometry.rotateY(Math.PI / 2);
+
+                const pectoralShape = new THREE.Shape();
+                pectoralShape.moveTo(0, 0);
+                pectoralShape.lineTo(0.32, -0.08);
+                pectoralShape.lineTo(0.24, -0.38);
+                pectoralShape.lineTo(-0.08, -0.25);
+                pectoralShape.closePath();
+                fishPectoralFinGeometry = new THREE.ShapeGeometry(pectoralShape);
+                fishPectoralFinGeometry.rotateX(-Math.PI / 2);
+
                 fishEyeGeometry = new THREE.SphereGeometry(0.055, 8, 6);
                 fishPupilGeometry = new THREE.SphereGeometry(0.027, 6, 4);
                 fishPupilMaterial = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.42 });
 
                 const tailShapes = [
-                    [[0, 0], [-0.48, -0.42], [-0.25, -0.08], [0, -0.2], [0.25, -0.08], [0.48, -0.42]],
-                    [[0, 0], [-0.5, -0.34], [-0.42, 0.08], [0, -0.08], [0.42, 0.08], [0.5, -0.34]],
-                    [[0, 0], [-0.4, -0.38], [-0.3, 0.12], [0.3, 0.12], [0.4, -0.38]],
-                    [[0, 0], [-0.45, -0.2], [-0.36, 0.24], [0, 0.44], [0.36, 0.24], [0.45, -0.2]]
+                    [[0, 0.12], [-0.32, 0.42], [-0.24, 0.05], [-0.32, -0.42], [0, -0.12], [0.32, -0.42], [0.24, 0.05], [0.32, 0.42]],
+                    [[0, 0.1], [-0.28, 0.38], [-0.22, 0.02], [-0.28, -0.38], [0, -0.1], [0.28, -0.38], [0.22, 0.02], [0.28, 0.38]],
+                    [[0, 0.12], [-0.38, 0.35], [-0.24, 0], [-0.38, -0.35], [0, -0.12], [0.38, -0.35], [0.24, 0], [0.38, 0.35]],
+                    [[0, 0.1], [-0.27, 0.44], [-0.2, 0.02], [-0.27, -0.44], [0, -0.1], [0.27, -0.44], [0.2, 0.02], [0.27, 0.44]]
                 ];
                 fishTailGeometries = tailShapes.map(points => {
                     const shape = new THREE.Shape();
@@ -6968,89 +6996,107 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const fishMesh = new THREE.Group();
             let materials = fishMaterials[speciesIndex];
             if (!materials) {
-                const bodyColor = new THREE.Color(species.body);
                 materials = {
                     body: new THREE.MeshStandardMaterial({
-                        color: species.body, roughness: 0.62, flatShading: true
+                        color: 0xffffff, roughness: 0.62, flatShading: true, vertexColors: true
                     }),
                     fin: new THREE.MeshStandardMaterial({
                         color: species.fin, roughness: 0.68, flatShading: true, side: THREE.DoubleSide
                     }),
                     accent: new THREE.MeshStandardMaterial({
                         color: species.accent, roughness: 0.7, flatShading: true
-                    }),
-                    belly: new THREE.MeshStandardMaterial({
-                        color: bodyColor.lerp(new THREE.Color(0xffffff), 0.48),
-                        roughness: 0.72, flatShading: true
                     })
                 };
                 fishMaterials[speciesIndex] = materials;
             }
-            const { body: bodyMaterial, fin: finMaterial, accent: accentMaterial, belly: bellyMaterial } = materials;
+            const { body: bodyMaterial, fin: finMaterial, accent: accentMaterial } = materials;
             const size = species.size;
-            const [width, height, length] = species.form.map(value => value * size);
+            const width = size * THREE.MathUtils.clamp(species.form[0], 0.22, 0.34);
+            const height = size * THREE.MathUtils.clamp(species.form[1], 0.2, 0.34);
+            const length = size * THREE.MathUtils.clamp(species.form[2], 0.42, 0.62);
+            if (!fishBodyGeometries[speciesIndex]) {
+                const profile = [
+                    [-1, 0.04], [-0.9, 0.34], [-0.72, 0.68], [-0.48, 0.9],
+                    [-0.18, 1], [0.12, 0.94], [0.4, 0.76], [0.65, 0.48],
+                    [0.84, 0.2], [1, 0.06]
+                ];
+                const radialSegments = 16;
+                const positions = [];
+                const colors = [];
+                const indices = [];
+                const baseColor = new THREE.Color(species.body);
+                const bellyColor = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.52);
 
-            const body = new THREE.Mesh(fishBodyGeometry, bodyMaterial);
+                profile.forEach(([z, radius]) => {
+                    for (let segment = 0; segment < radialSegments; segment++) {
+                        const angle = segment / radialSegments * Math.PI * 2;
+                        const vertical = Math.cos(angle);
+                        positions.push(
+                            Math.sin(angle) * radius,
+                            vertical * radius,
+                            z
+                        );
+                        const bellyBlend = THREE.MathUtils.smoothstep(-vertical, 0.05, 0.9) * 0.8;
+                        const vertexColor = baseColor.clone().lerp(bellyColor, bellyBlend);
+                        colors.push(vertexColor.r, vertexColor.g, vertexColor.b);
+                    }
+                });
+
+                for (let ring = 0; ring < profile.length - 1; ring++) {
+                    for (let segment = 0; segment < radialSegments; segment++) {
+                        const nextSegment = (segment + 1) % radialSegments;
+                        const current = ring * radialSegments + segment;
+                        const currentNext = ring * radialSegments + nextSegment;
+                        const next = (ring + 1) * radialSegments + segment;
+                        const nextNext = (ring + 1) * radialSegments + nextSegment;
+                        indices.push(current, next, currentNext, currentNext, next, nextNext);
+                    }
+                }
+
+                const bodyGeometry = new THREE.BufferGeometry();
+                bodyGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                bodyGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                bodyGeometry.setIndex(indices);
+                bodyGeometry.computeVertexNormals();
+                fishBodyGeometries[speciesIndex] = bodyGeometry;
+            }
+
+            const body = new THREE.Mesh(fishBodyGeometries[speciesIndex], bodyMaterial);
             body.scale.set(width, height, length);
             fishMesh.add(body);
 
-            const belly = new THREE.Mesh(fishBodyGeometry, bellyMaterial);
-            belly.scale.set(width * 0.78, height * 0.42, length * 0.72);
-            belly.position.y = -height * 0.42;
-            fishMesh.add(belly);
-
             const tail = new THREE.Mesh(fishTailGeometries[species.tail], finMaterial);
-            tail.position.z = length * 0.76;
-            tail.scale.set(width * 1.45, height * 1.35, 1);
+            tail.position.z = length * 0.94;
+            tail.scale.set(width * 1.15, height * 1.15, 1);
             fishMesh.add(tail);
 
             const dorsalFin = new THREE.Mesh(fishDorsalFinGeometry, finMaterial);
-            dorsalFin.scale.set(width * 1.05, height * 1.45, length * 0.46);
-            dorsalFin.position.set(0, height * 0.83, length * 0.04);
+            dorsalFin.scale.set(length * 0.38, height * 0.82, 1);
+            dorsalFin.position.set(0, height * 0.72, -length * 0.03);
             fishMesh.add(dorsalFin);
 
+            const analFin = new THREE.Mesh(fishAnalFinGeometry, finMaterial);
+            analFin.scale.set(length * 0.28, height * 0.65, 1);
+            analFin.position.set(0, -height * 0.6, length * 0.28);
+            fishMesh.add(analFin);
+
             for (const side of [-1, 1]) {
-                const pectoralFin = new THREE.Mesh(fishBodyGeometry, finMaterial);
-                pectoralFin.scale.set(width * 0.68, height * 0.13, length * 0.25);
-                pectoralFin.position.set(side * width * 0.75, -height * 0.03, -length * 0.08);
-                pectoralFin.rotation.z = side * 0.35;
+                const pectoralFin = new THREE.Mesh(fishPectoralFinGeometry, finMaterial);
+                pectoralFin.scale.set(side * width * 1.25, 1, length * 0.55);
+                pectoralFin.position.set(side * width * 0.7, -height * 0.12, -length * 0.08);
                 fishMesh.add(pectoralFin);
 
                 const eye = new THREE.Mesh(fishEyeGeometry, accentMaterial);
-                eye.position.set(side * width * 0.82, height * 0.18, -length * 0.48);
+                eye.position.set(side * width * 0.82, height * 0.2, -length * 0.7);
                 fishMesh.add(eye);
                 const pupil = new THREE.Mesh(fishPupilGeometry, fishPupilMaterial);
-                pupil.position.set(side * width * 0.98, height * 0.18, -length * 0.49);
+                pupil.position.set(side * width * 0.99, height * 0.2, -length * 0.72);
                 fishMesh.add(pupil);
 
-                if (species.pattern === 'stripes') {
-                    for (let stripe = -1; stripe <= 1; stripe++) {
-                        const marking = new THREE.Mesh(fishBodyGeometry, accentMaterial);
-                        marking.scale.set(width * 0.055, height * 0.79, length * 0.055);
-                        marking.position.set(
-                            side * width * 0.91,
-                            0,
-                            stripe * length * 0.24
-                        );
-                        fishMesh.add(marking);
-                    }
-                } else if (species.pattern === 'spots') {
-                    for (let spot = 0; spot < 4; spot++) {
-                        const marking = new THREE.Mesh(fishBodyGeometry, accentMaterial);
-                        marking.scale.set(width * 0.06, height * 0.1, length * 0.06);
-                        marking.position.set(
-                            side * width * 0.9,
-                            height * (spot % 2 ? 0.22 : -0.16),
-                            (spot - 1.5) * length * 0.2
-                        );
-                        fishMesh.add(marking);
-                    }
-                } else {
-                    const mask = new THREE.Mesh(fishBodyGeometry, accentMaterial);
-                    mask.scale.set(width * 0.1, height * 0.68, length * 0.12);
-                    mask.position.set(side * width * 0.92, height * 0.08, -length * 0.35);
-                    fishMesh.add(mask);
-                }
+                const gill = new THREE.Mesh(fishEyeGeometry, accentMaterial);
+                gill.scale.set(0.42, 4.2, 0.55);
+                gill.position.set(side * width * 0.94, 0, -length * 0.32);
+                fishMesh.add(gill);
             }
 
             fishMesh.userData = {
