@@ -1590,7 +1590,8 @@
         const bladesPerCluster = 6;
         let capimClusters = [];
         let capimFreeIndices = [];
-        for (let i = 0; i < maxCapimClusters; i++) capimFreeIndices.push(i);
+        let capimActiveInstanceCount = 0;
+        for (let i = maxCapimClusters - 1; i >= 0; i--) capimFreeIndices.push(i);
         let appleTrees = [];
         window.appleTrees = appleTrees;
         let coconutTrees = [];
@@ -5918,6 +5919,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             capimInstancedMeshes[0].instanceMatrix.needsUpdate = true;
 
             capimClusters.push(cluster);
+            capimActiveInstanceCount = Math.max(
+                capimActiveInstanceCount,
+                (poolIndex + 1) * bladesPerCluster
+            );
+            capimInstancedMeshes.forEach(mesh => {
+                mesh.count = capimActiveInstanceCount;
+            });
         }
 
         const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -5942,6 +5950,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                     // Remove da lista
                     capimClusters.splice(i, 1);
+                    if ((cluster.poolIndex + 1) * bladesPerCluster === capimActiveInstanceCount) {
+                        const highestActivePoolIndex = capimClusters.reduce(
+                            (highest, activeCluster) => Math.max(highest, activeCluster.poolIndex),
+                            -1
+                        );
+                        capimActiveInstanceCount = (highestActivePoolIndex + 1) * bladesPerCluster;
+                        capimInstancedMeshes.forEach(mesh => {
+                            mesh.count = capimActiveInstanceCount;
+                        });
+                    }
                     removedCount++;
                 }
             }
@@ -11191,12 +11209,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const masterCapimMesh = new THREE.InstancedMesh(capimGeometry, capimMaterial, maxCapimInstances);
             const instanceMatrixAttribute = masterCapimMesh.instanceMatrix;
             instanceMatrixAttribute.setUsage(THREE.DynamicDrawUsage);
-
-            // Inicializa todas as matrizes com escala 0
-            const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
-            for (let i = 0; i < maxCapimInstances; i++) {
-                masterCapimMesh.setMatrixAt(i, zeroMatrix);
-            }
+            masterCapimMesh.count = capimActiveInstanceCount;
 
             for (let i = -1; i <= 1; i++) {
                 for (let j = -1; j <= 1; j++) {
@@ -11204,6 +11217,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     if (instancedMesh !== masterCapimMesh) {
                         instancedMesh.instanceMatrix = instanceMatrixAttribute;
                     }
+                    instancedMesh.count = capimActiveInstanceCount;
                     instancedMesh.position.set(i * worldSize, 0, j * worldSize);
                     instancedMesh.frustumCulled = true;
                     // Define um bounding sphere grande o suficiente para cobrir todos os clusters
