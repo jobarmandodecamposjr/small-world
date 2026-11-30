@@ -6590,7 +6590,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function updateSeagulls(delta, isNight = false) {
             ensureSeagullPopulation();
+            const frameDelta = delta;
             for (const seagull of seagulls) {
+                const delta = getWildlifeUpdateDelta(seagull, frameDelta);
+                if (delta === 0) continue;
                 seagull.mesh.scale.setScalar(seagull.mesh.userData.heightScale);
                 seagull.mesh.visible = true;
                 updateBirdHeadLook(seagull, delta);
@@ -7155,6 +7158,29 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             swimmingFish.nextTargetAt = world.time + 2;
         }
 
+        function getWildlifeUpdateDelta(animal, frameDelta) {
+            if (!camera || !animal.mesh) return frameDelta;
+
+            let dx = Math.abs(animal.mesh.position.x - camera.position.x) % worldSize;
+            let dz = Math.abs(animal.mesh.position.z - camera.position.z) % worldSize;
+            dx = Math.min(dx, worldSize - dx);
+            dz = Math.min(dz, worldSize - dz);
+            const distance = Math.hypot(dx, dz);
+            const updateInterval = distance < 60 ? 0 : distance < 150 ? 0.1 : 0.2;
+
+            if (updateInterval === 0) {
+                animal.lodElapsed = 0;
+                return frameDelta;
+            }
+
+            animal.lodElapsed = (animal.lodElapsed || 0) + frameDelta;
+            if (animal.lodElapsed < updateInterval) return 0;
+
+            const elapsed = animal.lodElapsed;
+            animal.lodElapsed = 0;
+            return elapsed;
+        }
+
         function ensureFishPopulation() {
             if (!camera || !scene || !world || !waterMatrix) return;
 
@@ -7195,7 +7221,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function updateFish(delta) {
             ensureFishPopulation();
+            const frameDelta = delta;
             for (const swimmingFish of fish) {
+                const delta = getWildlifeUpdateDelta(swimmingFish, frameDelta);
+                if (delta === 0) continue;
                 const { mesh } = swimmingFish;
                 if (!swimmingFish.target || world.time >= swimmingFish.nextTargetAt) {
                     setFishWanderTarget(swimmingFish);
@@ -7587,7 +7616,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function updateTurtles(delta, isNight = false) {
             ensureTurtlePopulation();
+            const frameDelta = delta;
             for (const turtle of turtles) {
+                const delta = getWildlifeUpdateDelta(turtle, frameDelta);
+                if (delta === 0) continue;
                 const position = turtle.mesh.position;
                 turtle.mesh.userData.eyes.forEach(eye => {
                     eye.scale.y = THREE.MathUtils.lerp(
@@ -8889,7 +8921,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             ensureBirdPopulation();
             const availableTrees = isNight ? getAvailableBirdSleepTrees() : [];
 
+            const frameDelta = delta;
             for (const bird of birds) {
+                const delta = getWildlifeUpdateDelta(bird, frameDelta);
+                if (delta === 0) continue;
                 bird.mesh.scale.setScalar(bird.mesh.userData.heightScale);
                 bird.mesh.visible = true;
                 updateBirdHeadLook(bird, delta);
