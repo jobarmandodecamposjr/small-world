@@ -5555,7 +5555,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 sleepSpeedLimit: 0.01,
                 sleepTimeLimit: 1.0
             });
-            stoneBody.position.copy(position);
+            const groundHeight = typeof window.getActualHeight === 'function'
+                ? window.getActualHeight(position.x, position.z)
+                : window.getSurfaceHeight(position.x, position.z);
+            stoneBody.position.set(
+                position.x,
+                groundHeight + stoneSize.height / 2,
+                position.z
+            );
             if (quaternion) {
                 stoneBody.quaternion.copy(quaternion);
             }
@@ -5573,6 +5580,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 quantity: 1,
                 durability: 1.5,
                 originalMass: 0,
+                groundOffset: stoneSize.height / 2,
                 initialPosition: new CANNON.Vec3().copy(stoneBody.position)
             };
 
@@ -15192,6 +15200,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const body = box.body;
                 const mesh = box.mesh;
                 if (!body || !mesh || !body.position || !body.quaternion) return;
+
+                if (body.userData && body.userData.type === stoneItemName &&
+                    Number.isFinite(body.userData.groundOffset)) {
+                    const groundHeight = typeof window.getActualHeight === 'function'
+                        ? window.getActualHeight(body.position.x, body.position.z)
+                        : window.getSurfaceHeight(body.position.x, body.position.z);
+                    const restingHeight = groundHeight + body.userData.groundOffset;
+                    if (Math.abs(body.position.y - restingHeight) > 0.02) {
+                        body.position.y = restingHeight;
+                        body.updateAABB();
+                    }
+                }
 
                 if (isNaN(body.quaternion.x) || isNaN(body.quaternion.y) || isNaN(body.quaternion.z) || isNaN(body.quaternion.w)) {
                     body.quaternion.set(0, 0, 0, 1);
