@@ -1701,9 +1701,12 @@
         let birds = []; // NOVO: Array para armazenar os pássaros
         let seagulls = [];
         let turtles = [];
+        let fish = [];
+        let nextFishSpeciesIndex = 0;
         const birdPopulation = 11;
         const seagullPopulation = 11;
         const turtlePopulation = 3;
+        const fishPopulation = 30;
         const turtleSwimSpeed = 6;
         const turtleWalkSpeed = 0.9;
         const turtleStepHeight = 0.45;
@@ -1721,6 +1724,8 @@
         let turtleMaterials = null;
         let birdBodyGeom, birdWingGeom, birdTailGeom, birdHeadGeom, birdBeakGeom, birdEyeGeom, birdPupilGeom, birdFootGeom, birdToeGeom;
         let birdPalettes, seagullPalette, birdEyeMat, birdPupilMat, birdBeakMat, birdFootMat;
+        let fishBodyGeometry, fishDorsalFinGeometry, fishTailGeometries, fishEyeGeometry, fishPupilGeometry, fishPupilMaterial;
+        const fishMaterials = [];
 
         const islandAmbientUrl = "https://dl.dropbox.com/scl/fi/3dolt8qlwr3rh51j5oy4l/wind_island_nature_t_-2-1774031396110.mp3?rlkey=u6kc916o88hg0f1tqf7kfkp52&st=yktjz581&dl=1";
         const jumpCollectUrl = "https://dl.dropbox.com/scl/fi/sjpuxweazroikuidy9zxd/jump_from_the_grass.mp3?rlkey=rnk2n6irrt9lys5twbwcsd8g9&st=ck8xzpsg&dl=1";
@@ -6900,6 +6905,273 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 seagull.mesh.userData.rightWing.rotation.y = -foldAmount * 0.7;
                 seagull.mesh.userData.leftWing.rotation.z = flapAngle;
                 seagull.mesh.userData.rightWing.rotation.z = -flapAngle;
+            }
+        }
+
+        const fishSpecies = [
+            { name: 'Peixe-palhaço', body: 0xf36b32, fin: 0xffc857, accent: 0xfaf3dd, size: 0.75, form: [0.26, 0.22, 0.48], tail: 0, pattern: 'stripes' },
+            { name: 'Peixe-anjo', body: 0x177e89, fin: 0xf0c808, accent: 0xfff1a8, size: 1.15, form: [0.28, 0.44, 0.39], tail: 1, pattern: 'stripes' },
+            { name: 'Peixe-borboleta', body: 0xf4d35e, fin: 0xee964b, accent: 0x29335c, size: 0.72, form: [0.28, 0.33, 0.42], tail: 0, pattern: 'mask' },
+            { name: 'Peixe-papagaio', body: 0x2ec4b6, fin: 0x6a4c93, accent: 0xff9f1c, size: 1.35, form: [0.34, 0.31, 0.58], tail: 2, pattern: 'spots' },
+            { name: 'Peixe-leão', body: 0xc44536, fin: 0xf4e285, accent: 0x5b2333, size: 1.05, form: [0.29, 0.31, 0.5], tail: 3, pattern: 'stripes' },
+            { name: 'Peixe-balão', body: 0x9bc53d, fin: 0x5b8e7d, accent: 0xf0f3bd, size: 0.82, form: [0.36, 0.35, 0.38], tail: 0, pattern: 'spots' },
+            { name: 'Peixe-cirurgião', body: 0x2878b5, fin: 0xf7b32b, accent: 0x16324f, size: 1.08, form: [0.25, 0.28, 0.57], tail: 1, pattern: 'mask' },
+            { name: 'Peixe-cardenal', body: 0x9d2933, fin: 0xf2e8cf, accent: 0x252422, size: 0.62, form: [0.2, 0.24, 0.4], tail: 1, pattern: 'stripes' },
+            { name: 'Peixe-cofre', body: 0xe9c46a, fin: 0x264653, accent: 0x2a9d8f, size: 0.88, form: [0.32, 0.31, 0.38], tail: 2, pattern: 'spots' },
+            { name: 'Peixe-lua', body: 0xb8c0cc, fin: 0x5c677d, accent: 0xf4d35e, size: 1.5, form: [0.42, 0.48, 0.3], tail: 3, pattern: 'mask' },
+            { name: 'Peixe-zebra', body: 0xf6f7eb, fin: 0x393e41, accent: 0x1d3557, size: 0.9, form: [0.25, 0.26, 0.5], tail: 1, pattern: 'stripes' },
+            { name: 'Peixe-arco-íris', body: 0x72efdd, fin: 0x7b2cbf, accent: 0xf15bb5, size: 0.78, form: [0.22, 0.24, 0.52], tail: 0, pattern: 'stripes' },
+            { name: 'Peixe-dourado', body: 0xff9f1c, fin: 0xf25f5c, accent: 0xffe6a7, size: 0.8, form: [0.27, 0.28, 0.44], tail: 3, pattern: 'mask' },
+            { name: 'Peixe-betta', body: 0x6930c3, fin: 0xf15bb5, accent: 0x80ffdb, size: 0.7, form: [0.25, 0.3, 0.4], tail: 3, pattern: 'spots' },
+            { name: 'Peixe-espada', body: 0x4ea8de, fin: 0x1b4965, accent: 0xe0fbfc, size: 1.55, form: [0.2, 0.21, 0.72], tail: 1, pattern: 'mask' },
+            { name: 'Peixe-voador', body: 0x48bfe3, fin: 0x4361ee, accent: 0xffc857, size: 1.12, form: [0.24, 0.23, 0.6], tail: 2, pattern: 'stripes' },
+            { name: 'Peixe-gato', body: 0x8d99ae, fin: 0x4a4e69, accent: 0xf2e9e4, size: 1.25, form: [0.29, 0.27, 0.62], tail: 1, pattern: 'spots' },
+            { name: 'Peixe-pedra', body: 0x8a817c, fin: 0x6b705c, accent: 0xdad7cd, size: 1.08, form: [0.35, 0.3, 0.45], tail: 0, pattern: 'spots' },
+            { name: 'Peixe-agulha', body: 0x5fa8a0, fin: 0x28666e, accent: 0xffd166, size: 1.3, form: [0.13, 0.14, 0.78], tail: 1, pattern: 'stripes' },
+            { name: 'Peixe-cirurgião-amarelo', body: 0xffd60a, fin: 0xf08c00, accent: 0x292f36, size: 0.95, form: [0.25, 0.3, 0.52], tail: 1, pattern: 'mask' },
+            { name: 'Peixe-donzela', body: 0x4361ee, fin: 0x4cc9f0, accent: 0xf72585, size: 0.7, form: [0.24, 0.29, 0.41], tail: 0, pattern: 'spots' },
+            { name: 'Peixe-picu', body: 0x06d6a0, fin: 0x118ab2, accent: 0xffd166, size: 1.1, form: [0.29, 0.31, 0.53], tail: 2, pattern: 'stripes' },
+            { name: 'Peixe-fada', body: 0xff70a6, fin: 0x8338ec, accent: 0xffd670, size: 0.66, form: [0.22, 0.24, 0.42], tail: 3, pattern: 'mask' },
+            { name: 'Peixe-coelho', body: 0x90be6d, fin: 0xf9c74f, accent: 0xf94144, size: 1.05, form: [0.3, 0.33, 0.5], tail: 0, pattern: 'spots' },
+            { name: 'Peixe-porco', body: 0xf9844a, fin: 0x577590, accent: 0xf9c74f, size: 1.2, form: [0.32, 0.29, 0.56], tail: 2, pattern: 'stripes' },
+            { name: 'Peixe-trombeta', body: 0xe76f51, fin: 0x264653, accent: 0xf4a261, size: 1.45, form: [0.16, 0.18, 0.78], tail: 1, pattern: 'spots' },
+            { name: 'Peixe-borboleta-listrado', body: 0xf9c74f, fin: 0xf94144, accent: 0x277da1, size: 0.84, form: [0.28, 0.34, 0.43], tail: 0, pattern: 'stripes' },
+            { name: 'Peixe-cirurgião-roxo', body: 0x7400b8, fin: 0x80ffdb, accent: 0xffc857, size: 1.16, form: [0.27, 0.3, 0.55], tail: 1, pattern: 'spots' },
+            { name: 'Peixe-fita', body: 0x00b4d8, fin: 0x0077b6, accent: 0xcdb4db, size: 1.35, form: [0.18, 0.21, 0.68], tail: 3, pattern: 'stripes' },
+            { name: 'Peixe-estandarte', body: 0xffffff, fin: 0x212529, accent: 0xffb703, size: 1.05, form: [0.25, 0.42, 0.44], tail: 2, pattern: 'stripes' }
+        ];
+
+        function createFishMesh(speciesIndex) {
+            if (!fishBodyGeometry) {
+                fishBodyGeometry = new THREE.SphereGeometry(1, 12, 8);
+                fishDorsalFinGeometry = new THREE.ConeGeometry(0.18, 0.42, 4);
+                fishEyeGeometry = new THREE.SphereGeometry(0.055, 8, 6);
+                fishPupilGeometry = new THREE.SphereGeometry(0.027, 6, 4);
+                fishPupilMaterial = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.42 });
+
+                const tailShapes = [
+                    [[0, 0], [-0.48, -0.42], [-0.25, -0.08], [0, -0.2], [0.25, -0.08], [0.48, -0.42]],
+                    [[0, 0], [-0.5, -0.34], [-0.42, 0.08], [0, -0.08], [0.42, 0.08], [0.5, -0.34]],
+                    [[0, 0], [-0.4, -0.38], [-0.3, 0.12], [0.3, 0.12], [0.4, -0.38]],
+                    [[0, 0], [-0.45, -0.2], [-0.36, 0.24], [0, 0.44], [0.36, 0.24], [0.45, -0.2]]
+                ];
+                fishTailGeometries = tailShapes.map(points => {
+                    const shape = new THREE.Shape();
+                    shape.moveTo(points[0][0], points[0][1]);
+                    points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
+                    shape.closePath();
+                    return new THREE.ShapeGeometry(shape);
+                });
+            }
+
+            const species = fishSpecies[speciesIndex % fishSpecies.length];
+            const fishMesh = new THREE.Group();
+            let materials = fishMaterials[speciesIndex];
+            if (!materials) {
+                const bodyColor = new THREE.Color(species.body);
+                materials = {
+                    body: new THREE.MeshStandardMaterial({
+                        color: species.body, roughness: 0.62, flatShading: true
+                    }),
+                    fin: new THREE.MeshStandardMaterial({
+                        color: species.fin, roughness: 0.68, flatShading: true, side: THREE.DoubleSide
+                    }),
+                    accent: new THREE.MeshStandardMaterial({
+                        color: species.accent, roughness: 0.7, flatShading: true
+                    }),
+                    belly: new THREE.MeshStandardMaterial({
+                        color: bodyColor.lerp(new THREE.Color(0xffffff), 0.48),
+                        roughness: 0.72, flatShading: true
+                    })
+                };
+                fishMaterials[speciesIndex] = materials;
+            }
+            const { body: bodyMaterial, fin: finMaterial, accent: accentMaterial, belly: bellyMaterial } = materials;
+            const size = species.size;
+            const [width, height, length] = species.form.map(value => value * size);
+
+            const body = new THREE.Mesh(fishBodyGeometry, bodyMaterial);
+            body.scale.set(width, height, length);
+            fishMesh.add(body);
+
+            const belly = new THREE.Mesh(fishBodyGeometry, bellyMaterial);
+            belly.scale.set(width * 0.78, height * 0.42, length * 0.72);
+            belly.position.y = -height * 0.42;
+            fishMesh.add(belly);
+
+            const tail = new THREE.Mesh(fishTailGeometries[species.tail], finMaterial);
+            tail.position.z = length * 0.76;
+            tail.scale.set(width * 1.45, height * 1.35, 1);
+            fishMesh.add(tail);
+
+            const dorsalFin = new THREE.Mesh(fishDorsalFinGeometry, finMaterial);
+            dorsalFin.scale.set(width * 1.05, height * 1.45, length * 0.46);
+            dorsalFin.position.set(0, height * 0.83, length * 0.04);
+            fishMesh.add(dorsalFin);
+
+            for (const side of [-1, 1]) {
+                const pectoralFin = new THREE.Mesh(fishBodyGeometry, finMaterial);
+                pectoralFin.scale.set(width * 0.68, height * 0.13, length * 0.25);
+                pectoralFin.position.set(side * width * 0.75, -height * 0.03, -length * 0.08);
+                pectoralFin.rotation.z = side * 0.35;
+                fishMesh.add(pectoralFin);
+
+                const eye = new THREE.Mesh(fishEyeGeometry, accentMaterial);
+                eye.position.set(side * width * 0.82, height * 0.18, -length * 0.48);
+                fishMesh.add(eye);
+                const pupil = new THREE.Mesh(fishPupilGeometry, fishPupilMaterial);
+                pupil.position.set(side * width * 0.98, height * 0.18, -length * 0.49);
+                fishMesh.add(pupil);
+
+                if (species.pattern === 'stripes') {
+                    for (let stripe = -1; stripe <= 1; stripe++) {
+                        const marking = new THREE.Mesh(fishBodyGeometry, accentMaterial);
+                        marking.scale.set(width * 0.055, height * 0.79, length * 0.055);
+                        marking.position.set(
+                            side * width * 0.91,
+                            0,
+                            stripe * length * 0.24
+                        );
+                        fishMesh.add(marking);
+                    }
+                } else if (species.pattern === 'spots') {
+                    for (let spot = 0; spot < 4; spot++) {
+                        const marking = new THREE.Mesh(fishBodyGeometry, accentMaterial);
+                        marking.scale.set(width * 0.06, height * 0.1, length * 0.06);
+                        marking.position.set(
+                            side * width * 0.9,
+                            height * (spot % 2 ? 0.22 : -0.16),
+                            (spot - 1.5) * length * 0.2
+                        );
+                        fishMesh.add(marking);
+                    }
+                } else {
+                    const mask = new THREE.Mesh(fishBodyGeometry, accentMaterial);
+                    mask.scale.set(width * 0.1, height * 0.68, length * 0.12);
+                    mask.position.set(side * width * 0.92, height * 0.08, -length * 0.35);
+                    fishMesh.add(mask);
+                }
+            }
+
+            fishMesh.userData = {
+                tail,
+                swimSpeed: 1.2 + Math.random() * 1.5,
+                animationOffset: Math.random() * Math.PI * 2
+            };
+            fishMesh.rotation.y = Math.random() * Math.PI * 2;
+            return fishMesh;
+        }
+
+        function findFishWaterPosition(centerX, centerZ, minRadius, maxRadius) {
+            if (!waterMatrix) return null;
+
+            for (let attempt = 0; attempt < 120; attempt++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = minRadius + Math.random() * (maxRadius - minRadius);
+                const x = centerX + Math.cos(angle) * radius;
+                const z = centerZ + Math.sin(angle) * radius;
+                if (!hasWaterAt(x, z)) continue;
+
+                const groundHeight = getBirdGroundHeight(x, z);
+                const waterDepth = waterLevel - groundHeight;
+                if (waterDepth <= 0.8) continue;
+
+                const depth = Math.min(1.2 + Math.random() * 3.5, waterDepth - 0.35);
+                return new THREE.Vector3(x, waterLevel - depth, z);
+            }
+
+            return null;
+        }
+
+        function setFishWanderTarget(swimmingFish) {
+            const target = findFishWaterPosition(
+                swimmingFish.mesh.position.x,
+                swimmingFish.mesh.position.z,
+                8,
+                42
+            );
+            if (target) {
+                swimmingFish.target = target;
+                swimmingFish.nextTargetAt = world.time + 5 + Math.random() * 8;
+                return;
+            }
+            swimmingFish.target = null;
+            swimmingFish.nextTargetAt = world.time + 2;
+        }
+
+        function ensureFishPopulation() {
+            if (!camera || !scene || !world || !waterMatrix) return;
+
+            for (let index = fish.length - 1; index >= 0; index--) {
+                const swimmingFish = fish[index];
+                const dx = Math.abs(swimmingFish.mesh.position.x - camera.position.x) % worldSize;
+                const dz = Math.abs(swimmingFish.mesh.position.z - camera.position.z) % worldSize;
+                if (Math.hypot(Math.min(dx, worldSize - dx), Math.min(dz, worldSize - dz)) > 340) {
+                    scene.remove(swimmingFish.mesh);
+                    fish.splice(index, 1);
+                }
+            }
+
+            while (fish.length < fishPopulation) {
+                const spawnPosition = findFishWaterPosition(
+                    camera.position.x,
+                    camera.position.z,
+                    25,
+                    300
+                );
+                if (!spawnPosition) break;
+
+                const speciesIndex = nextFishSpeciesIndex++ % fishSpecies.length;
+                const mesh = createFishMesh(speciesIndex);
+                mesh.position.copy(spawnPosition);
+                scene.add(mesh);
+
+                const swimmingFish = {
+                    mesh,
+                    bob: 0,
+                    target: null,
+                    nextTargetAt: world.time + Math.random() * 4
+                };
+                setFishWanderTarget(swimmingFish);
+                fish.push(swimmingFish);
+            }
+        }
+
+        function updateFish(delta) {
+            ensureFishPopulation();
+            for (const swimmingFish of fish) {
+                const { mesh } = swimmingFish;
+                if (!swimmingFish.target || world.time >= swimmingFish.nextTargetAt) {
+                    setFishWanderTarget(swimmingFish);
+                }
+
+                if (swimmingFish.target) {
+                    const direction = swimmingFish.target.clone().sub(mesh.position);
+                    const distance = direction.length();
+                    if (distance < 1.5) {
+                        setFishWanderTarget(swimmingFish);
+                    } else {
+                        direction.normalize();
+                        const nextX = mesh.position.x + direction.x * mesh.userData.swimSpeed * delta;
+                        const nextZ = mesh.position.z + direction.z * mesh.userData.swimSpeed * delta;
+                        if (!hasWaterAt(nextX, nextZ)) {
+                            swimmingFish.target = null;
+                            continue;
+                        }
+
+                        mesh.position.addScaledVector(direction, Math.min(
+                            distance,
+                            mesh.userData.swimSpeed * delta
+                        ));
+                        mesh.rotation.y = Math.atan2(direction.x, -direction.z);
+                    }
+                }
+
+                const bob = Math.sin(world.time * 2 + mesh.userData.animationOffset) * 0.18;
+                mesh.position.y += bob - swimmingFish.bob;
+                swimmingFish.bob = bob;
+                mesh.userData.tail.rotation.y =
+                    Math.sin(world.time * 8 + mesh.userData.animationOffset) * 0.28;
             }
         }
 
@@ -16365,6 +16637,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 updateBirds(delta, despawnDist, sunAltitude <= 0);
                 updateSeagulls(delta, sunAltitude <= 0);
                 updateTurtles(delta, sunAltitude <= 0);
+                updateFish(delta);
             }
 
             // Intensidade local é global agora
@@ -17507,6 +17780,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             window.birds = birds;
             window.seagulls = seagulls;
             window.turtles = turtles;
+            window.fish = fish;
             window.birdFlightSpeed = birdFlightSpeed;
             window.rainPuddles = rainPuddles;
             Object.defineProperty(window, 'targetCloudCount', {
