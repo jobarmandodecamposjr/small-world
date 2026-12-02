@@ -1346,6 +1346,7 @@
     <div id="craftingModal">
         <button class="close-button" id="closeCraftingButton">X</button>
         <h2 id="craftingTitle">Criação</h2>
+        <button id="cookingFireFuelButton" class="parchment-btn py-2 px-4" style="display: none; margin: 0 auto 10px;">Abastecer fogueira</button>
         <div id="furnaceWarning" style="display: none; color: #ff4444; text-align: center; padding: 10px; font-weight: bold; margin-bottom: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; width: 100%;">
             Forno Apagado - Abasteça e ligue para usar
         </div>
@@ -2408,6 +2409,7 @@
         let currentFuelBody = null; // Corpo que está sendo abastecido/manipulado no menu de combustível
         let openedFurnace = null; // Referência para o forno atualmente aberto para crafting
         let openedStill = null;
+        let openedCookingFire = null;
 
         function openFuelMenu(body) {
             if (!body || !body.userData) return;
@@ -2437,8 +2439,8 @@
                 accessBtn.textContent = "Usar Alambique";
                 addBtn.textContent = "Abastecer (1 Galho / 1 Lenha)";
                 if (useBtn) useBtn.classList.add('hidden');
-            } else if (body.userData.type === campfireItemName) {
-                title.textContent = "Fogueira";
+            } else if ([campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+                title.textContent = itemDisplayNames[body.userData.type] || "Fogueira";
                 accessBtn.classList.add('hidden');
                 addBtn.textContent = "Abastecer (1 Galho / 1 Lenha)";
                 if (useBtn) useBtn.classList.add('hidden');
@@ -3256,7 +3258,15 @@
         const ropeItemName = 'corda';
         const fabricItemName = 'tecido';
         const campfireItemName = 'fogueira';
+        const ironGrateCampfireItemName = 'fogueira_trempe_ferro';
+        const stoneGrateCampfireItemName = 'fogueira_trempe_pedra';
         const torchItemName = 'tocha';
+        const riceItemName = 'arroz';
+        const beansItemName = 'feijao';
+        const cookedRiceItemName = 'arroz_cozido';
+        const cookedBeansItemName = 'feijao_cozido';
+        const cookedRiceAndBeansItemName = 'arroz_feijao_cozido';
+        const cropGrowthTime = 90;
 
         const stoneBlockItemName = 'bloco_pedra';
         const woodenBlockItemName = 'bloco_madeira';
@@ -3304,6 +3314,8 @@
             { result: { name: 'tocha', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 1 }, { name: 'tecido', quantity: 1 }, { name: clayPotOilItemName, quantity: 1 }] },
             { result: { name: 'tocha', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 1 }, { name: 'tecido', quantity: 1 }, { name: glassPotOilItemName, quantity: 1 }] },
             { result: { name: 'fogueira', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 3 }] },
+            { result: { name: ironGrateCampfireItemName, quantity: 1 }, ingredients: [{ name: campfireItemName, quantity: 1 }, { name: ironBarItemName, quantity: 4 }] },
+            { result: { name: stoneGrateCampfireItemName, quantity: 1 }, ingredients: [{ name: campfireItemName, quantity: 1 }, { name: stoneItemName, quantity: 2 }] },
             { result: { name: 'forno', quantity: 1 }, ingredients: [{ name: 'pedra', quantity: 10 }, { name: 'areia', quantity: 1 }, { name: 'terra', quantity: 1 }, { name: 'fogueira', quantity: 1 }] },
             { result: { name: 'bancada_trabalho', quantity: 1 }, ingredients: [{ name: 'tronco_arvore', quantity: 10 }, { name: 'kit_ferramentas_bancada', quantity: 1 }] },
             { result: { name: 'corda', quantity: 1 }, ingredients: [{ name: 'capim', quantity: 5 }] },
@@ -3342,6 +3354,11 @@
                     byproducts: [{ name: saltItemName, quantity: 1 }],
                     ingredients: [{ name: saltWaterBucketItemName, quantity: 1 }, { name: emptyJarItemName, quantity: 1 }]
                 }
+            ],
+            cookingFire: [
+                { result: { name: cookedRiceItemName, quantity: 1 }, ingredients: [{ name: riceItemName, quantity: 1 }] },
+                { result: { name: cookedBeansItemName, quantity: 1 }, ingredients: [{ name: beansItemName, quantity: 1 }] },
+                { result: { name: cookedRiceAndBeansItemName, quantity: 1 }, ingredients: [{ name: riceItemName, quantity: 1 }, { name: beansItemName, quantity: 1 }] }
             ],
             workbench: [
                 ...initialRecipes,
@@ -3418,7 +3435,14 @@
             [ropeItemName]: 'Corda',
             [fabricItemName]: 'Tecido',
             [campfireItemName]: 'Fogueira\nProporciona luz e calor',
+            [ironGrateCampfireItemName]: 'Fogueira com trempe de ferro',
+            [stoneGrateCampfireItemName]: 'Fogueira com trempe de pedra',
             [torchItemName]: 'Tocha\nIlumina o caminho',
+            [riceItemName]: 'Arroz (grão para plantar)',
+            [beansItemName]: 'Feijão (grão para plantar)',
+            [cookedRiceItemName]: 'Arroz cozido',
+            [cookedBeansItemName]: 'Feijão cozido',
+            [cookedRiceAndBeansItemName]: 'Arroz e feijão cozido',
             [grassBedItemName]: 'Colchonete de Campim\nRecupera 40% de energia',
             [sleepingMatItemName]: 'Colchonete\nRecupera 70% de energia',
             [bedItemName]: 'Cama de Madeira\nRecupera 100% de energia',
@@ -3484,6 +3508,13 @@
             [ropeItemName]: 0.5,
             [fabricItemName]: 0.3,
             [campfireItemName]: 2.0,
+            [ironGrateCampfireItemName]: 5.0,
+            [stoneGrateCampfireItemName]: 4.0,
+            [riceItemName]: 0.1,
+            [beansItemName]: 0.1,
+            [cookedRiceItemName]: 0.2,
+            [cookedBeansItemName]: 0.2,
+            [cookedRiceAndBeansItemName]: 0.3,
             [torchItemName]: 0.5,
             [grassBedItemName]: 4.0,
             [sleepingMatItemName]: 5.0,
@@ -4128,9 +4159,12 @@
                 anvil: 'Menu da Bigorna',
                 pestle: 'Menu do Pilão',
                 workbench: 'Menu da Bancada de Trabalho',
-                distiller: 'Alambique de Barro'
+                distiller: 'Alambique de Barro',
+                cookingFire: 'Receitas da Fogueira'
             };
             craftingTitle.textContent = titles[type] || 'Criação';
+            const cookingFuelButton = document.getElementById('cookingFireFuelButton');
+            if (cookingFuelButton) cookingFuelButton.style.display = type === 'cookingFire' ? 'block' : 'none';
 
             document.getElementById('crosshair').style.display = 'none';
             document.body.style.cursor = 'default';
@@ -4154,6 +4188,7 @@
             gamePaused = false;
             openedFurnace = null;
             openedStill = null;
+            openedCookingFire = null;
             pointerLockExitForBackpack = false;
             const hudButtons = document.getElementById('hudButtons');
             if (hudButtons) {
@@ -4178,6 +4213,11 @@
             } else if (type === 'distiller' && openedStill && !openedStill.userData.isOn) {
                 if (furnaceWarning) {
                     furnaceWarning.textContent = 'Alambique apagado - Abasteça e ligue para usar';
+                    furnaceWarning.style.display = 'block';
+                }
+            } else if (type === 'cookingFire' && openedCookingFire && !openedCookingFire.userData.isOn) {
+                if (furnaceWarning) {
+                    furnaceWarning.textContent = 'Fogueira apagada - abasteça para cozinhar';
                     furnaceWarning.style.display = 'block';
                 }
             } else {
@@ -4394,6 +4434,13 @@
             if (itemName === glassItemName) return "https://placehold.co/100x100/E0FFFF/FFFFFF?text=Vidro";
             if (itemName === fabricItemName) return "https://placehold.co/100x100/FFFFFF/000000?text=Tecido";
             if (itemName === campfireItemName) return "https://placehold.co/100x100/FF4500/FFFFFF?text=Fogueira";
+            if (itemName === ironGrateCampfireItemName) return "https://placehold.co/100x100/555555/FFFFFF?text=Fogueira+Ferro";
+            if (itemName === stoneGrateCampfireItemName) return "https://placehold.co/100x100/777777/FFFFFF?text=Fogueira+Pedra";
+            if (itemName === riceItemName) return "https://placehold.co/100x100/D9C27E/333333?text=Arroz";
+            if (itemName === beansItemName) return "https://placehold.co/100x100/8B4513/FFFFFF?text=Feijao";
+            if (itemName === cookedRiceItemName) return "https://placehold.co/100x100/F5DEB3/333333?text=Arroz+Cozido";
+            if (itemName === cookedBeansItemName) return "https://placehold.co/100x100/8B4513/FFFFFF?text=Feijao+Cozido";
+            if (itemName === cookedRiceAndBeansItemName) return "https://placehold.co/100x100/CD853F/FFFFFF?text=Arroz+e+Feijao";
             if (itemName === torchItemName) return "https://placehold.co/100x100/FFA500/FFFFFF?text=Tocha";
             if (itemName === grassBedItemName) return "https://placehold.co/100x100/2E8B57/FFFFFF?text=Cama+Capim";
             if (itemName === sleepingMatItemName) return "https://placehold.co/100x100/4169E1/FFFFFF?text=Colchonete";
@@ -4556,6 +4603,9 @@
             if (currentCraftingMenuType === 'distiller') {
                 if (!openedStill || !openedStill.userData.isOn) return false;
             }
+            if (currentCraftingMenuType === 'cookingFire') {
+                if (!openedCookingFire || !openedCookingFire.userData.isOn) return false;
+            }
 
             // Check ingredients
             for (const ing of recipe.ingredients) {
@@ -4700,8 +4750,9 @@
 
         function giveAllItemsToPlayer() {
             const allGameItems = [
-                capimItemName, appleSeedItemName, appleItemName, pineSeedItemName, coconutSeedItemName,
-                coconutItemName, axeItemName, ironAxeItemName,
+                capimItemName, appleSeedItemName, appleItemName, pineSeedItemName, coconutSeedItemName, coconutItemName,
+                riceItemName, beansItemName, cookedRiceItemName, cookedBeansItemName, cookedRiceAndBeansItemName,
+                axeItemName, ironAxeItemName,
                 ironShovelItemName, ironPickaxeItemName, stoneItemName, ironOreItemName, ironBarItemName,
                 dirtItemName, sandItemName, glassItemName, shovelItemName, pickaxeItemName, cobItemName,
                 floorItemName, treeSaplingItemName, treeTrunkItemName, cutTrunkItemName, firewoodItemName,
@@ -4927,7 +4978,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         function eatItem(item, index) {
             if (!item) return;
             const eatenItemName = item.name;
-            playerHunger = Math.min(playerMaxHunger, playerHunger + 20);
+            const hungerRestoration = {
+                [appleItemName]: 20,
+                [coconutItemName]: 20,
+                [cookedRiceItemName]: 30,
+                [cookedBeansItemName]: 35,
+                [cookedRiceAndBeansItemName]: 50
+            };
+            playerHunger = Math.min(playerMaxHunger, playerHunger + (hungerRestoration[eatenItemName] || 20));
             if (eatenItemName === appleItemName) {
                 playerThirst = Math.min(playerMaxThirst, playerThirst + 5);
             } else if (eatenItemName === coconutItemName) {
@@ -4945,6 +5003,31 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
             }
             updateUI();
+        }
+
+        function harvestCrop(body) {
+            if (!body?.userData?.isCrop || !body.userData.isMature) return false;
+            const index = placedConstructionBodies.indexOf(body);
+            if (index < 0) return false;
+            const mesh = placedConstructionMeshes[index];
+            world.removeBody(body);
+            if (mesh) {
+                scene.remove(mesh);
+                mesh.traverse(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                        else child.material.dispose();
+                    }
+                });
+            }
+            placedConstructionBodies.splice(index, 1);
+            placedConstructionMeshes.splice(index, 1);
+            addItemToInventory(backpackItems, { name: body.userData.type, quantity: 3 });
+            raycastTargetsNeedUpdate = true;
+            updateUI();
+            playSyntheticCollectSound();
+            return true;
         }
 
         function createMound(intersect, isPositive = false, itemType = null) {
@@ -8659,6 +8742,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             if (openedStill === body && currentCraftingMenuType === 'distiller') {
                 updateCraftingDisplay('distiller');
             }
+            if (openedCookingFire === body && currentCraftingMenuType === 'cookingFire') {
+                updateCraftingDisplay('cookingFire');
+            }
         }
 
         function getRainPuddleSurfaceHeight(x, z, groundHeight) {
@@ -9579,6 +9665,54 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         // Função para criar um novo bloco físico e visual (cob ou piso)
+        function createCropVisual(type, mature) {
+            const group = new THREE.Group();
+            const isRice = type === riceItemName;
+            const stalkMaterial = new THREE.MeshStandardMaterial({ color: isRice ? 0x568b35 : 0x397a32, roughness: 0.9 });
+            const produceMaterial = new THREE.MeshStandardMaterial({ color: isRice ? 0xd8bd68 : 0x55943c, roughness: 0.9 });
+            const leafGeometry = new THREE.SphereGeometry(0.09, 6, 5);
+            const stalkGeometry = new THREE.CylinderGeometry(0.018, 0.025, 0.65, 5);
+            const cropCount = isRice ? 5 : 4;
+
+            for (let i = 0; i < cropCount; i++) {
+                const angle = (i / cropCount) * Math.PI * 2;
+                const x = Math.cos(angle) * 0.17;
+                const z = Math.sin(angle) * 0.17;
+                const stalk = new THREE.Mesh(stalkGeometry, stalkMaterial);
+                stalk.position.set(x, -0.05, z);
+                group.add(stalk);
+
+                for (const side of [-1, 1]) {
+                    const leaf = new THREE.Mesh(leafGeometry, stalkMaterial);
+                    leaf.scale.set(1.3, 0.45, 0.55);
+                    leaf.position.set(x + side * 0.09, -0.08 + i % 2 * 0.08, z);
+                    leaf.rotation.z = side * 0.45;
+                    group.add(leaf);
+                }
+
+                if (mature) {
+                    const grainOrPod = new THREE.Mesh(
+                        isRice
+                            ? new THREE.ConeGeometry(0.06, 0.24, 5)
+                            : new THREE.CylinderGeometry(0.025, 0.035, 0.2, 5),
+                        produceMaterial
+                    );
+                    grainOrPod.position.set(x + 0.05, 0.3, z);
+                    grainOrPod.rotation.z = isRice ? 0.25 : -0.5;
+                    group.add(grainOrPod);
+                }
+            }
+            return group;
+        }
+
+        function isSoilPosition(x, z) {
+            const halfSize = worldSize / 2;
+            const wrappedX = ((x + visualOffsetX + halfSize) % worldSize + worldSize) % worldSize - halfSize;
+            const wrappedZ = ((z + visualOffsetZ + halfSize) % worldSize + worldSize) % worldSize - halfSize;
+            return Math.hypot(wrappedX, wrappedZ) < capimRadius &&
+                getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) > waterLevel + 0.5;
+        }
+
         function createPlaceableBlock(position, quaternion, type, initialStage = null, extraData = null) {
             let blockShape, initialMass;
             let width, height, depth;
@@ -9608,7 +9742,19 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             });
             blockBody.userData = {};
 
-            if (type === 'cob') {
+            if (type === riceItemName || type === beansItemName) {
+                width = 0.8; height = 0.9; depth = 0.8;
+                blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
+                blockBody.addShape(blockShape);
+                const plantedAt = extraData?.plantedAt ?? world.time;
+                const isMature = Boolean(extraData?.isMature) || world.time - plantedAt >= cropGrowthTime;
+                blockBody.userData.isCrop = true;
+                blockBody.userData.plantedAt = plantedAt;
+                blockBody.userData.isMature = isMature;
+                mesh = createCropVisual(type, isMature);
+                initialMass = 0;
+                durability = 0.5;
+            } else if (type === 'cob') {
                 width = cobWidth;
                 height = cobHeight;
                 depth = cobDepth;
@@ -9806,9 +9952,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     currentQuat.multiply(openRotation);
                     blockBody.quaternion.set(currentQuat.x, currentQuat.y, currentQuat.z, currentQuat.w);
                 }
-            } else if (type === campfireItemName) {
+            } else if ([campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(type)) {
                 ensureTorchAssets();
-                width = 0.8; height = 0.5; depth = 0.8;
+                width = type === stoneGrateCampfireItemName ? 1.0 : 0.8;
+                height = type === ironGrateCampfireItemName ? 1.2 : (type === stoneGrateCampfireItemName ? 0.6 : 0.5);
+                depth = 0.8;
                 blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
                 blockBody.addShape(blockShape);
 
@@ -9841,6 +9989,40 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 });
 
                 campfireGroup.add(fireGroup);
+
+                if (type === ironGrateCampfireItemName) {
+                    const ironMaterial = new THREE.MeshStandardMaterial({ color: 0x55585a, metalness: 0.8, roughness: 0.35 });
+                    const rodGeometry = new THREE.CylinderGeometry(0.025, 0.025, 1.15, 8);
+                    for (const x of [-0.34, 0.34]) {
+                        const support = new THREE.Mesh(rodGeometry, ironMaterial);
+                        support.position.set(x, 0.48, 0);
+                        campfireGroup.add(support);
+                    }
+                    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8), ironMaterial);
+                    crossbar.rotation.z = Math.PI / 2;
+                    crossbar.position.y = 1.05;
+                    campfireGroup.add(crossbar);
+                    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), ironMaterial);
+                    chain.position.y = 0.84;
+                    campfireGroup.add(chain);
+                    const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.22, 10), potMaterial);
+                    pot.position.y = 0.56;
+                    campfireGroup.add(pot);
+                    campfireGroup.position.y = -0.35;
+                } else if (type === stoneGrateCampfireItemName) {
+                    const supportMaterial = new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 1 });
+                    for (const x of [-0.48, 0.48]) {
+                        const support = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), supportMaterial);
+                        support.position.set(x, -0.12, 0);
+                        support.scale.set(1.2, 0.8, 1.5);
+                        campfireGroup.add(support);
+                    }
+                    const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.22, 10), potMaterial);
+                    pot.position.y = 0.35;
+                    campfireGroup.add(pot);
+                }
 
                 const light = new THREE.PointLight(0xffaa00, 2.5, 8);
                 light.position.set(0, 0.3, 0);
@@ -10274,6 +10456,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 initialDimensions: { width, height, depth },
                 growthStage: (type === 'muda_arvore' || type === appleSeedItemName || type === pineSeedItemName || type === coconutItemName || type === coconutSeedItemName) ? blockBody.userData.growthStage : null,
                 growthStartTime: (type === 'muda_arvore' || type === appleSeedItemName || type === pineSeedItemName || type === coconutItemName || type === coconutSeedItemName) ? world.time : null,
+                isCrop: blockBody.userData.isCrop || false,
+                plantedAt: blockBody.userData.plantedAt ?? null,
+                isMature: blockBody.userData.isMature || false,
                 isFullyGrown: (initialStage === 'arvore_adulta'),
                 randomizedDimensions: randomizedTreeDimensions,
                 treeType: blockBody.userData.treeType || 'normal',
@@ -10299,6 +10484,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             placedConstructionBodies.push(blockBody);
 
             mesh.userData.physicsBody = blockBody;
+            if (blockBody.userData.fireGroup) mesh.userData.fireGroup = blockBody.userData.fireGroup;
+            if (blockBody.userData.fireLight) mesh.userData.fireLight = blockBody.userData.fireLight;
             mesh.position.copy(blockBody.position);
             mesh.quaternion.copy(blockBody.quaternion);
             scene.add(mesh);
@@ -11775,6 +11962,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             closeCraftingButton = document.getElementById('closeCraftingButton');
 
             closeCraftingButton.addEventListener('click', closeCraftingMenu);
+            document.getElementById('cookingFireFuelButton').addEventListener('click', () => {
+                if (!openedCookingFire) return;
+                const fire = openedCookingFire;
+                closeCraftingMenu();
+                openFuelMenu(fire);
+            });
 
             // Lógica da Lixeira
             trashSlot.addEventListener('click', (e) => {
@@ -11808,8 +12001,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             // Inicializa o inventário
             beltItems = new Array(numBeltSlots).fill(null); // Garante que esteja vazio primeiro
-
-            // O inventário do jogador agora começa vazio.
+            if ([...beltItems, ...backpackItems].every(item => item === null)) {
+                addItemToInventory(backpackItems, { name: riceItemName, quantity: 2 }, Infinity, true, true);
+                addItemToInventory(backpackItems, { name: beansItemName, quantity: 2 }, Infinity, true, true);
+            }
 
             // Pega o elemento do cinto de inventário e seus slots
             inventoryBeltElement = document.getElementById('inventoryBelt');
@@ -12373,12 +12568,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (!itemName) return false;
                 const ghostItems = [
                     raftItemName, cobItemName, floorItemName,
+                    riceItemName, beansItemName,
                     stoneBlockItemName, woodenBlockItemName, stoneFloorItemName, woodenFloorItemName,
                     treeSaplingItemName, appleSeedItemName, pineSeedItemName, coconutItemName, coconutSeedItemName,
                     treeTrunkItemName, cutTrunkItemName, firewoodItemName, boxItemName, basketItemName,
                     bucketItemName, waterBucketItemName, saltWaterBucketItemName, clayStillItemName,
                     emptyJarItemName, waterJarItemName,
-                    stoneItemName, campfireItemName, torchItemName, workbenchItemName, smallTableItemName,
+                    stoneItemName, campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName, torchItemName, workbenchItemName, smallTableItemName,
                     mesaItemName, largeTableItemName, bigornaItemName, furnaceItemName, pestleItemName,
                     grassBedItemName, sleepingMatItemName, bedItemName, doorItemName, windowItemName
                 ];
@@ -12391,7 +12587,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 // Ferramentas de destruição e modificação de terreno
                 if (item.name === axeItemName || item.name === pickaxeItemName || item.name === shovelItemName || item.name === ironAxeItemName || item.name === ironPickaxeItemName || item.name === ironShovelItemName || item.name === branchItemName || item.name === dirtItemName || item.name === sandItemName) return 'destroy';
                 // Itens de colocação
-                if (item.name === cobItemName || item.name === floorItemName || item.name === treeSaplingItemName || item.name === appleSeedItemName || item.name === pineSeedItemName || item.name === coconutItemName || item.name === coconutSeedItemName || item.name === treeTrunkItemName || item.name === cutTrunkItemName || item.name === firewoodItemName || item.name === boxItemName || item.name === basketItemName || item.name === bucketItemName || item.name === waterBucketItemName || item.name === saltWaterBucketItemName || item.name === clayStillItemName || item.name === emptyJarItemName || item.name === waterJarItemName || item.name === raftItemName || item.name === stoneBlockItemName || item.name === woodenBlockItemName || item.name === stoneFloorItemName || item.name === woodenFloorItemName || item.name === stoneItemName || item.name === campfireItemName || item.name === torchItemName || item.name === workbenchItemName || item.name === smallTableItemName || item.name === mesaItemName || item.name === largeTableItemName || item.name === bigornaItemName || item.name === furnaceItemName || item.name === pestleItemName || item.name === grassBedItemName || item.name === sleepingMatItemName || item.name === bedItemName || item.name === doorItemName || item.name === windowItemName) return 'place';
+                if (item.name === cobItemName || item.name === floorItemName || item.name === riceItemName || item.name === beansItemName || item.name === treeSaplingItemName || item.name === appleSeedItemName || item.name === pineSeedItemName || item.name === coconutItemName || item.name === coconutSeedItemName || item.name === treeTrunkItemName || item.name === cutTrunkItemName || item.name === firewoodItemName || item.name === boxItemName || item.name === basketItemName || item.name === bucketItemName || item.name === waterBucketItemName || item.name === saltWaterBucketItemName || item.name === clayStillItemName || item.name === emptyJarItemName || item.name === waterJarItemName || item.name === raftItemName || item.name === stoneBlockItemName || item.name === woodenBlockItemName || item.name === stoneFloorItemName || item.name === woodenFloorItemName || item.name === stoneItemName || item.name === campfireItemName || item.name === ironGrateCampfireItemName || item.name === stoneGrateCampfireItemName || item.name === torchItemName || item.name === workbenchItemName || item.name === smallTableItemName || item.name === mesaItemName || item.name === largeTableItemName || item.name === bigornaItemName || item.name === furnaceItemName || item.name === pestleItemName || item.name === grassBedItemName || item.name === sleepingMatItemName || item.name === bedItemName || item.name === doorItemName || item.name === windowItemName) return 'place';
                 return null; // Retorna nulo se o item não tiver um tipo de ação conhecido
             }
 
@@ -12974,6 +13170,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     }
 
                     if (body && body.userData) {
+                        if (body.userData.isCrop) {
+                            if (!body.userData.isMature) {
+                                addNotification("O plantio ainda está crescendo.");
+                                return true;
+                            }
+                            harvestCrop(body);
+                            return true;
+                        }
                         if (body.userData.type === clayStillItemName) {
                             openFuelMenu(body);
                             return true;
@@ -13005,7 +13209,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         if (body.userData.type === doorItemName || body.userData.type === windowItemName) {
                             toggleDoor(body);
                             return true;
-                        } else if (body.userData.type === furnaceItemName || body.userData.type === campfireItemName || body.userData.type === torchItemName || body.userData.type === clayStillItemName) {
+                        } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+                            openedCookingFire = body;
+                            openCraftingMenu('cookingFire');
+                            return true;
+                        } else if (body.userData.type === furnaceItemName || body.userData.type === campfireItemName || body.userData.type === ironGrateCampfireItemName || body.userData.type === stoneGrateCampfireItemName || body.userData.type === torchItemName || body.userData.type === clayStillItemName) {
                             openFuelMenu(body);
                             return true;
                         } else if (body.userData.type === bigornaItemName) {
@@ -13073,7 +13281,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     }
                 }
                 const heldItem = beltItems[selectedSlotIndex];
-                if (heldItem && (heldItem.name === appleItemName || heldItem.name === coconutItemName)) {
+                if (heldItem && [appleItemName, coconutItemName, cookedRiceItemName, cookedBeansItemName, cookedRiceAndBeansItemName].includes(heldItem.name)) {
                     if (ghostBlockMesh && ghostBlockMesh.visible) {
                         return false;
                     }
@@ -13187,7 +13395,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             world.removeBody(clickedBody);
                         }
 
-                        if (type === torchItemName || type === furnaceItemName || type === campfireItemName || type === clayStillItemName) {
+                        if (type === torchItemName || type === furnaceItemName || type === campfireItemName || type === ironGrateCampfireItemName || type === stoneGrateCampfireItemName || type === clayStillItemName) {
                             const campfireIndex = activeCampfires.indexOf(clickedBody);
                             if (campfireIndex !== -1) activeCampfires.splice(campfireIndex, 1);
                         }
@@ -13268,6 +13476,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (ghostBlockMesh.visible && isProtected(ghostBlockMesh.position.x + visualOffsetX, ghostBlockMesh.position.z + visualOffsetZ)) {
                     return;
                 }
+                if ([riceItemName, beansItemName].includes(currentBlockType) &&
+                    !isSoilPosition(ghostBlockMesh.position.x, ghostBlockMesh.position.z)) {
+                    addNotification("Arroz e feijão só podem ser plantados na terra.");
+                    return;
+                }
 
                 // The ghostBlockMesh must be visible to have a valid placement position.
                 // The color check is a fast-fail based on the visual feedback from animate().
@@ -13291,6 +13504,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     let materialLoaded = false;
                     if (currentBlockType === 'cob' && cobMaterialMesh) materialLoaded = true;
                     else if (currentBlockType === 'piso' && floorMaterialMesh) materialLoaded = true;
+                    else if (currentBlockType === riceItemName || currentBlockType === beansItemName) materialLoaded = true;
                     else if ((currentBlockType === 'muda_arvore' || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName) && treeTrunkMaterialMesh && treeLeavesMaterialMesh) materialLoaded = true;
                     else if (currentBlockType === 'tronco_arvore' && treeTrunkMaterialMesh) materialLoaded = true;
                     else if (currentBlockType === stoneBlockItemName && stoneBlockMaterialMesh) materialLoaded = true;
@@ -13304,6 +13518,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === raftItemName && raftMaterialMesh) materialLoaded = true; // NOVO
                     else if (currentBlockType === stoneItemName) materialLoaded = true; // Pedra sempre carregada (usa material básico)
                     else if (currentBlockType === campfireItemName) materialLoaded = true;
+                    else if (currentBlockType === ironGrateCampfireItemName || currentBlockType === stoneGrateCampfireItemName) materialLoaded = true;
                     else if (currentBlockType === torchItemName) materialLoaded = true;
                     else if (currentBlockType === grassBedItemName || currentBlockType === sleepingMatItemName || currentBlockType === bedItemName) materialLoaded = true;
                     else if (currentBlockType === cutTrunkItemName || currentBlockType === firewoodItemName) materialLoaded = true;
@@ -13340,6 +13555,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, clayStillItemName, null, { fuel: item.fuel, isOn: item.isOn });
                         } else if (currentBlockType === campfireItemName) {
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, campfireItemName, null, { fuel: item.fuel, isOn: item.isOn });
+                        } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(currentBlockType)) {
+                            createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, currentBlockType, null, { fuel: item.fuel, isOn: item.isOn });
+                        } else if (currentBlockType === riceItemName || currentBlockType === beansItemName) {
+                            createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, currentBlockType, null, { plantedAt: world.time });
                         } else if (currentBlockType === torchItemName) {
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, torchItemName, null, { fuel: item.fuel, isOn: item.isOn });
                         }
@@ -13383,6 +13602,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 isPrimaryToolPlacing = primaryToolForVisuals && (
                     primaryToolForVisuals.name === cobItemName ||
                     primaryToolForVisuals.name === floorItemName ||
+                    primaryToolForVisuals.name === riceItemName ||
+                    primaryToolForVisuals.name === beansItemName ||
                     primaryToolForVisuals.name === treeSaplingItemName ||
                     primaryToolForVisuals.name === treeTrunkItemName ||
                     primaryToolForVisuals.name === boxItemName ||
@@ -13396,6 +13617,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     primaryToolForVisuals.name === doorItemName ||
                     primaryToolForVisuals.name === windowItemName ||
                     primaryToolForVisuals.name === campfireItemName ||
+                    primaryToolForVisuals.name === ironGrateCampfireItemName ||
+                    primaryToolForVisuals.name === stoneGrateCampfireItemName ||
                     primaryToolForVisuals.name === torchItemName ||
                     primaryToolForVisuals.name === workbenchItemName ||
                     primaryToolForVisuals.name === smallTableItemName ||
@@ -14075,10 +14298,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     if (cf.userData.isOn &&
                         rainIntensity > 0.05 &&
                         (cf.userData.type === campfireItemName ||
+                            cf.userData.type === ironGrateCampfireItemName ||
+                            cf.userData.type === stoneGrateCampfireItemName ||
                             cf.userData.type === torchItemName)) {
                         const fireHeight = cf.userData.type === torchItemName
                             ? 1.0
-                            : 0.9;
+                            : (cf.userData.type === ironGrateCampfireItemName ? 1.5 : 0.9);
                         if (isPositionExposedToRain(
                             cf.position.x,
                             cf.position.z,
@@ -14103,6 +14328,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             }
                             if (openedStill === cf && currentCraftingMenuType === 'distiller') {
                                 updateCraftingDisplay('distiller');
+                            }
+                            if (openedCookingFire === cf && currentCraftingMenuType === 'cookingFire') {
+                                updateCraftingDisplay('cookingFire');
                             }
                         }
                     }
@@ -14522,6 +14750,17 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     addItemToInventory(backpackItems, { name: woodenBlockItemName, quantity: 1 });
                                 } else if (destroyTargetBody.userData.type === campfireItemName) {
                                     addItemToInventory(backpackItems, { name: branchItemName, quantity: 2 });
+                                    const fireIndex = activeCampfires.indexOf(destroyTargetBody);
+                                    if (fireIndex !== -1) activeCampfires.splice(fireIndex, 1);
+                                } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(destroyTargetBody.userData.type)) {
+                                    addItemToInventory(backpackItems, {
+                                        name: destroyTargetBody.userData.type,
+                                        quantity: 1,
+                                        fuel: destroyTargetBody.userData.fuel,
+                                        isOn: destroyTargetBody.userData.isOn
+                                    });
+                                    const fireIndex = activeCampfires.indexOf(destroyTargetBody);
+                                    if (fireIndex !== -1) activeCampfires.splice(fireIndex, 1);
                                 } else if (destroyTargetBody.userData.type === torchItemName) {
                                     addItemToInventory(backpackItems, { name: branchItemName, quantity: 1 });
                                     if (typeof activeCampfires !== 'undefined') {
@@ -14999,7 +15238,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 const d = calculateWrappedDistance(playerPos, cf.position);
                                 if (cf.userData.type === torchItemName) {
                                     if (d < minTorchDist) minTorchDist = d;
-                                } else if (cf.userData.type === campfireItemName || cf.userData.type === clayStillItemName) {
+                                } else if (cf.userData.type === campfireItemName || cf.userData.type === ironGrateCampfireItemName || cf.userData.type === stoneGrateCampfireItemName || cf.userData.type === clayStillItemName) {
                                     if (d < minCampfireDist) minCampfireDist = d;
                                 }
                             });
@@ -15636,7 +15875,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     const isHoldingPickaxe = heldItemForHint && (heldItemForHint.name === pickaxeItemName || heldItemForHint.name === ironPickaxeItemName);
                                     const isHoldingAxe = heldItemForHint && (heldItemForHint.name === axeItemName || heldItemForHint.name === ironAxeItemName);
 
-                                    if (body.userData.growthStage) {
+                                    if (body.userData.isCrop) {
+                                        interactionHintText = body.userData.isMature ? "(Botão Esq.) Colher" : "Plantio crescendo";
+                                        identified = true;
+                                    } else if (body.userData.growthStage) {
                                         interactionHintText = "(Botão Esq.) Cortar Árvore\n(P) Escalar";
                                         identified = true;
                                     } else if (isCobOrStoneBlock) {
@@ -15661,6 +15903,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                             interactionHintText = "(G) Guardar";
                                             identified = true;
                                         }
+                                    } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(targetType)) {
+                                        interactionHintText = "(Botão Esq.) Ver receitas";
+                                        if (firstIntersect.distance <= pickUpDistance) interactionHintText += " / (G) Guardar";
+                                        identified = true;
                                     } else if (targetType === torchItemName || targetType === campfireItemName || targetType === workbenchItemName || targetType === pestleItemName || targetType === bigornaItemName || targetType === furnaceItemName) {
                                         interactionHintText = "(Botão Esq.) Usar";
                                         if (firstIntersect.distance <= pickUpDistance) interactionHintText += " / (G) Guardar";
@@ -15691,6 +15937,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         identified = true;
                                     } else if (body.userData.type === torchItemName) {
                                         interactionHintText = "(Botão Esq.) Usar / (G) Guardar";
+                                        identified = true;
+                                    } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+                                        interactionHintText = "(Botão Esq.) Ver receitas / (G) Guardar";
                                         identified = true;
                                     } else if (body.userData.type === campfireItemName) {
                                         interactionHintText = "(Botão Esq.) Usar / (G) Guardar";
@@ -15745,6 +15994,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 const nearCapim = !!nearCapimCluster;
                                 const heldItem = beltItems[selectedSlotIndex];
                                 const isHoldingSeed = heldItem && (
+                                    heldItem.name === riceItemName ||
+                                    heldItem.name === beansItemName ||
                                     heldItem.name === pineSeedItemName ||
                                     heldItem.name === appleSeedItemName ||
                                     heldItem.name === coconutItemName ||
@@ -15938,6 +16189,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         } else if (currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === 'muda_arvore') {
                             const seedBaseData = treeStages['semente'];
                             ghostBlockMesh.geometry = new THREE.ConeGeometry(seedBaseData.visual.mound.radius, seedBaseData.visual.mound.height, 8);
+                        } else if (currentBlockType === riceItemName || currentBlockType === beansItemName) {
+                            ghostBlockMesh.geometry = new THREE.BoxGeometry(0.35, 0.5, 0.35);
+                        } else if (currentBlockType === ironGrateCampfireItemName || currentBlockType === stoneGrateCampfireItemName) {
+                            ghostBlockMesh.geometry = new THREE.BoxGeometry(0.8, 0.8, 0.8);
                         } else if (currentBlockType === 'tronco_arvore') {
                             ghostBlockMesh.geometry = new THREE.CylinderGeometry(trunkRadius, trunkRadius, trunkHeight, trunkSegments);
                         } else if (currentBlockType === cutTrunkItemName) {
@@ -16146,6 +16401,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === bigornaItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.6; currentGhostDepth = 0.4; }
                     else if (currentBlockType === 'cob') { currentGhostWidth = cobWidth; currentGhostHeight = cobHeight; currentGhostDepth = cobDepth; }
                     else if (currentBlockType === 'piso') { currentGhostWidth = floorWidth; currentGhostHeight = floorHeight; currentGhostDepth = floorDepth; }
+                    else if (currentBlockType === riceItemName || currentBlockType === beansItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.9; currentGhostDepth = 0.8; }
                     else if (currentBlockType === stoneBlockItemName || currentBlockType === woodenBlockItemName) { currentGhostWidth = 0.4; currentGhostHeight = 0.4; currentGhostDepth = 0.4; }
                     else if (currentBlockType === stoneFloorItemName || currentBlockType === woodenFloorItemName) { currentGhostWidth = stoneFloorWidth; currentGhostHeight = stoneFloorHeight; currentGhostDepth = stoneFloorDepth; }
                     else if (currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === 'muda_arvore') { currentGhostWidth = 0.4; currentGhostHeight = treeStages['semente'].visual.mound.height; currentGhostDepth = 0.4; }
@@ -16158,6 +16414,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.5; currentGhostDepth = 0.6; }
                     else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.3; currentGhostDepth = 0.7; }
                     else if (currentBlockType === campfireItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.5; currentGhostDepth = 0.8; }
+                    else if (currentBlockType === ironGrateCampfireItemName) { currentGhostWidth = 0.8; currentGhostHeight = 1.2; currentGhostDepth = 0.8; }
+                    else if (currentBlockType === stoneGrateCampfireItemName) { currentGhostWidth = 1.0; currentGhostHeight = 0.6; currentGhostDepth = 0.8; }
                     else if (currentBlockType === torchItemName) { currentGhostWidth = 0.2; currentGhostHeight = 0.8; currentGhostDepth = 0.2; }
                     else if (currentBlockType === pestleItemName) { currentGhostWidth = 0.4; currentGhostHeight = 0.3; currentGhostDepth = 0.4; }
                     else if (currentBlockType === doorItemName) { currentGhostWidth = 1.2; currentGhostHeight = 2.4; currentGhostDepth = 0.1; }
@@ -16183,9 +16441,24 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         const isWater = intersectedObject.userData.isWater;
                         const isRaft = (currentBlockType === raftItemName);
                         const isBucket = currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName;
+                        const isCropSeed = currentBlockType === riceItemName || currentBlockType === beansItemName;
 
                         if (isWater && !isRaft && !isBucket) {
                             continue; // Pula a água, exceto para jangadas e baldes
+                        }
+
+                        if (isCropSeed && intersects[i].distance <= pickUpDistance + 1) {
+                            if (!intersectedBody || !islandBodies.includes(intersectedBody)) {
+                                if (intersectedBody || isWater) {
+                                    targetHit = true;
+                                    break;
+                                }
+                                continue;
+                            }
+                            if (!isSoilPosition(intersects[i].point.x, intersects[i].point.z)) {
+                                targetHit = true;
+                                break;
+                            }
                         }
 
                         if ((intersectedBody && allPlaceableSurfaces.includes(intersectedBody)) || (isWater && (isRaft || isBucket))) {
@@ -16362,7 +16635,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         placementPosition.z = snappedUnwrappedZ - visualOffsetZ;
                                     }
 
-                                    if (currentBlockType === 'muda_arvore' || currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === dirtItemName || currentBlockType === sandItemName || currentBlockType === raftItemName || currentBlockType === torchItemName || currentBlockType === workbenchItemName || currentBlockType === smallTableItemName || currentBlockType === mesaItemName || currentBlockType === largeTableItemName || currentBlockType === bigornaItemName || currentBlockType === furnaceItemName || currentBlockType === pestleItemName || currentBlockType === doorItemName || currentBlockType === windowItemName || currentBlockType === boxItemName) {
+                                    if (currentBlockType === 'muda_arvore' || currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === riceItemName || currentBlockType === beansItemName || currentBlockType === dirtItemName || currentBlockType === sandItemName || currentBlockType === raftItemName || currentBlockType === torchItemName || currentBlockType === workbenchItemName || currentBlockType === smallTableItemName || currentBlockType === mesaItemName || currentBlockType === largeTableItemName || currentBlockType === bigornaItemName || currentBlockType === furnaceItemName || currentBlockType === pestleItemName || currentBlockType === doorItemName || currentBlockType === windowItemName || currentBlockType === boxItemName) {
                                         placementPosition.y = basePosition.y;
                                     } else {
                                         const n_y = Math.round((basePosition.y - islandSurfaceHeight) / currentGhostHeight - 0.5);
@@ -16545,6 +16818,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (isHoldingSeed) {
                     if (heldItem && heldItem.name === coconutItemName) {
                         interactionHintText = `(Botão Esq.) Comer ${itemDisplayNames[heldItem.name] || heldItem.name} / (Botão Esq.) Plantar`;
+                    } else if (heldItem && heldItem.name === riceItemName) {
+                        interactionHintText = "(Botão Esq.) Plantar arroz (somente na terra)";
+                    } else if (heldItem && heldItem.name === beansItemName) {
+                        interactionHintText = "(Botão Esq.) Plantar feijão (somente na terra)";
                     } else if (heldItem && heldItem.name === appleSeedItemName) {
                         interactionHintText = "(Botão Esq.) Plantar";
                     } else {
@@ -16553,7 +16830,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 } else {
                     interactionHintText = "(Botão Esq.) Colocar / (T) Girar";
                 }
-            } else if (!isLookingAtBucket && heldItem && (heldItem.name === appleItemName || heldItem.name === coconutItemName)) {
+            } else if (!isLookingAtBucket && heldItem && [appleItemName, coconutItemName, cookedRiceItemName, cookedBeansItemName, cookedRiceAndBeansItemName].includes(heldItem.name)) {
                 const foodName = itemDisplayNames[heldItem.name] || heldItem.name;
                 if (!interactionHintText) {
                     interactionHintText = `(Botão Esq.) Comer ${foodName}`;
@@ -16939,6 +17216,28 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             for (let i = placedConstructionBodies.length - 1; i >= 0; i--) {
                 const blockBody = placedConstructionBodies[i];
                 const treeMesh = placedConstructionMeshes[i];
+
+                if (blockBody.userData.isCrop && !blockBody.userData.isMature &&
+                    world.time - blockBody.userData.plantedAt >= cropGrowthTime) {
+                    if (treeMesh) {
+                        scene.remove(treeMesh);
+                        treeMesh.traverse(child => {
+                            if (child.geometry) child.geometry.dispose();
+                            if (child.material) {
+                                if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                                else child.material.dispose();
+                            }
+                        });
+                    }
+                    const matureCropMesh = createCropVisual(blockBody.userData.type, true);
+                    matureCropMesh.userData.physicsBody = blockBody;
+                    matureCropMesh.position.copy(blockBody.position);
+                    matureCropMesh.quaternion.copy(blockBody.quaternion);
+                    scene.add(matureCropMesh);
+                    placedConstructionMeshes[i] = matureCropMesh;
+                    blockBody.userData.isMature = true;
+                    raycastTargetsNeedUpdate = true;
+                }
 
                 const isPlantableSeed = [
                     'muda_arvore',
@@ -17987,7 +18286,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         coconuts: ud.coconuts ? JSON.parse(JSON.stringify(ud.coconuts)) : null,
                         isCollectible: ud.isCollectible || false,
                         isRaft: ud.isRaft || false,
-                        originalMass: ud.originalMass || 0
+                        originalMass: ud.originalMass || 0,
+                        plantedAt: ud.plantedAt ?? null,
+                        isCrop: ud.isCrop || false,
+                        isMature: ud.isMature || false
                     }
                 };
             });
@@ -18034,7 +18336,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             });
 
             return {
-                version: 1,
+                version: 2,
                 timestamp: new Date().toISOString(),
                 player: {
                     position: playerBody ? { x: playerBody.position.x, y: playerBody.position.y, z: playerBody.position.z } : { x: 0, y: 10, z: 0 },
@@ -18086,6 +18388,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             placedConstructionBodies.length = 0;
             placedConstructionMeshes.length = 0;
             raftBodies.length = 0;
+            activeCampfires.length = 0;
 
             // Limpa itens no chão
             for (let i = collectibleBoxes.length - 1; i >= 0; i--) {
@@ -18123,6 +18426,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (saveData.inventory.backpackItems) backpackItems = saveData.inventory.backpackItems;
                 if (saveData.inventory.selectedSlotIndex !== undefined) selectedSlotIndex = saveData.inventory.selectedSlotIndex;
                 if (typeof updateUI === 'function') updateUI();
+            }
+            if ((saveData.version || 0) < 2) {
+                addItemToInventory(backpackItems, { name: riceItemName, quantity: 2 }, Infinity, true, true);
+                addItemToInventory(backpackItems, { name: beansItemName, quantity: 2 }, Infinity, true, true);
+                updateUI();
             }
 
             // Restaura mundo
@@ -18229,6 +18537,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         if (extraData.coconuts) {
                             body.userData.coconuts = JSON.parse(JSON.stringify(extraData.coconuts));
                         }
+                        if (extraData.plantedAt !== null && extraData.plantedAt !== undefined) {
+                            body.userData.plantedAt = extraData.plantedAt;
+                        }
+                        if (extraData.isMature !== undefined) body.userData.isMature = extraData.isMature;
                     }
                 });
             }
