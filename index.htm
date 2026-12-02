@@ -3267,6 +3267,7 @@
         const cookedBeansItemName = 'feijao_cozido';
         const cookedRiceAndBeansItemName = 'arroz_feijao_cozido';
         const cropGrowthTime = 90;
+        let lastCropMaintenanceCheck = 0;
 
         const stoneBlockItemName = 'bloco_pedra';
         const woodenBlockItemName = 'bloco_madeira';
@@ -5027,6 +5028,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             raycastTargetsNeedUpdate = true;
             updateUI();
             playSyntheticCollectSound();
+            ensureMinimumCrops();
             return true;
         }
 
@@ -9713,6 +9715,40 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) > waterLevel + 0.5;
         }
 
+        function ensureMinimumCrops() {
+            for (const cropType of [riceItemName, beansItemName]) {
+                if (placedConstructionBodies.some(body => body.userData?.isCrop && body.userData.type === cropType)) continue;
+
+                let position = null;
+                for (let attempt = 0; attempt < 100; attempt++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 8 + Math.random() * Math.max(1, capimRadius - 16);
+                    const x = Math.cos(angle) * radius;
+                    const z = Math.sin(angle) * radius;
+                    if (!isSoilPosition(x, z)) continue;
+                    if (placedConstructionBodies.some(body =>
+                        Math.hypot(body.position.x - x, body.position.z - z) < 2.5
+                    )) continue;
+                    if (mounds.some(mound => !mound.flattened &&
+                        Math.hypot(mound.position.x - x, mound.position.z - z) < (mound.radius || 0) * worldSize / hfGridSize
+                    )) continue;
+
+                    position = new THREE.Vector3(
+                        x,
+                        getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) + 0.45,
+                        z
+                    );
+                    break;
+                }
+
+                if (position) {
+                    createPlaceableBlock(position, new THREE.Quaternion(), cropType, null, { plantedAt: world.time });
+                } else {
+                    console.error(`Não foi possível plantar automaticamente: ${cropType}`);
+                }
+            }
+        }
+
         function createPlaceableBlock(position, quaternion, type, initialStage = null, extraData = null) {
             let blockShape, initialMass;
             let width, height, depth;
@@ -9744,8 +9780,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             if (type === riceItemName || type === beansItemName) {
                 width = 0.8; height = 0.9; depth = 0.8;
-                blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
-                blockBody.addShape(blockShape);
+                blockBody.collisionResponse = false;
+                blockBody.collisionFilterGroup = 0;
+                blockBody.collisionFilterMask = 0;
                 const plantedAt = extraData?.plantedAt ?? world.time;
                 const isMature = Boolean(extraData?.isMature) || world.time - plantedAt >= cropGrowthTime;
                 blockBody.userData.isCrop = true;
@@ -10446,7 +10483,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 doorItemName, windowItemName
             ];
             Object.assign(blockBody.userData, {
-                isCollectible: true,
+                isCollectible: !blockBody.userData.isCrop,
                 isDestructible: (type !== treeTrunkItemName && !nonDestructibleBlockTypes.includes(type)),
                 durability: durability,
                 originalMass: initialMass,
@@ -14088,6 +14125,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const now = performance.now();
             const delta = Math.min((now - lastTime) / 1000, 0.1);
             lastTime = now;
+            if (now - lastCropMaintenanceCheck >= 2000) {
+                lastCropMaintenanceCheck = now;
+                ensureMinimumCrops();
+            }
 
             // Determina o passo de tempo da física (acelerado se estiver dormindo)
             let physicsDelta = delta;
@@ -14796,6 +14837,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 scene.remove(placedConstructionMeshes[bodyIndex]);
                                 placedConstructionBodies.splice(bodyIndex, 1);
                                 placedConstructionMeshes.splice(bodyIndex, 1);
+                                ensureMinimumCrops();
                                 raycastTargetsNeedUpdate = true;
 
                                 // Agora dropa os itens (apenas se for contêiner)
@@ -17974,6 +18016,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             window.isWorldReady = true;
             isWorldReady = true;
+            ensureMinimumCrops();
             window.recipes = recipes;
             window.clayStillItemName = clayStillItemName;
             window.emptyJarItemName = emptyJarItemName;
@@ -18594,6 +18637,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 });
             }
 
+            ensureMinimumCrops();
             populateBirdNests();
             raycastTargetsNeedUpdate = true;
         }
