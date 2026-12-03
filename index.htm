@@ -2401,6 +2401,7 @@
         let activeCampfires = [];
         let heldTorchGroup, heldFireGroup, heldTorchLight; // NOVO: Elementos da tocha segurada
         let torchStickMat, torchBundleMat, torchStrapMat, torchOrangeFireMat, torchYellowFireMat, torchCoreFireMat, torchFireGeom; // Torch materials/geom for reuse
+        const fireVisualScale = 0.5;
         const sounds = { playPlace: () => {} }; // NOVO: Objeto de sons básico para evitar erros
 
         // Initialized later in init() to use ItemName constants
@@ -9639,8 +9640,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             layers.forEach(layer => {
                 const fire = new THREE.Mesh(torchFireGeom, layer.mat);
-                const sW = bundleRadius * layer.s.w;
-                const sH = bundleHeight * layer.s.h;
+                const sW = bundleRadius * layer.s.w * fireVisualScale;
+                const sH = bundleHeight * layer.s.h * fireVisualScale;
                 fire.scale.set(sW, sH, sW);
                 fire.userData.baseScale = { x: sW, y: sH, z: sW };
                 fire.userData.animSpeed = layer.speed;
@@ -10028,8 +10029,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 campfireLayers.forEach(layer => {
                     const fire = new THREE.Mesh(torchFireGeom, layer.mat);
-                    fire.scale.set(layer.s.w, layer.s.h, layer.s.w);
-                    fire.userData.baseScale = { x: layer.s.w, y: layer.s.h, z: layer.s.w };
+                    fire.scale.set(layer.s.w * fireVisualScale, layer.s.h * fireVisualScale, layer.s.w * fireVisualScale);
+                    fire.userData.baseScale = { x: layer.s.w * fireVisualScale, y: layer.s.h * fireVisualScale, z: layer.s.w * fireVisualScale };
                     fire.userData.animSpeed = layer.speed;
                     fire.userData.animOffset = layer.offset;
                     fire.position.y = -0.05;
@@ -10126,8 +10127,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 ];
                 fireLayers.forEach(layer => {
                     const flame = new THREE.Mesh(torchFireGeom, layer.mat);
-                    flame.scale.set(layer.s.w, layer.s.h, layer.s.w);
-                    flame.userData.baseScale = { x: layer.s.w, y: layer.s.h, z: layer.s.w };
+                    flame.scale.set(layer.s.w * fireVisualScale, layer.s.h * fireVisualScale, layer.s.w * fireVisualScale);
+                    flame.userData.baseScale = { x: layer.s.w * fireVisualScale, y: layer.s.h * fireVisualScale, z: layer.s.w * fireVisualScale };
                     flame.userData.animSpeed = layer.speed;
                     flame.userData.animOffset = layer.offset;
                     flame.position.y = -0.05;
@@ -10413,8 +10414,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 furnaceFireLayers.forEach(layer => {
                     const fire = new THREE.Mesh(torchFireGeom, layer.mat);
-                    fire.scale.set(layer.s.w, layer.s.h, layer.s.w);
-                    fire.userData.baseScale = { x: layer.s.w, y: layer.s.h, z: layer.s.w };
+                    fire.scale.set(layer.s.w * fireVisualScale, layer.s.h * fireVisualScale, layer.s.w * fireVisualScale);
+                    fire.userData.baseScale = { x: layer.s.w * fireVisualScale, y: layer.s.h * fireVisualScale, z: layer.s.w * fireVisualScale };
                     fire.userData.animSpeed = layer.speed;
                     fire.userData.animOffset = layer.offset;
                     fire.position.y = -0.45;
@@ -16305,7 +16306,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 emissiveIntensity: 1.5
                             });
                             for (let i = 0; i < 4; i++) {
-                                const fire = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 8), fireMat);
+                                const fire = new THREE.Mesh(new THREE.ConeGeometry(0.15 * fireVisualScale, 0.4 * fireVisualScale, 8), fireMat);
                                 fire.position.set((Math.random()-0.5)*0.2, -0.05, (Math.random()-0.5)*0.2);
                                 fire.rotation.y = Math.random() * Math.PI;
                                 campfireGroup.add(fire);
