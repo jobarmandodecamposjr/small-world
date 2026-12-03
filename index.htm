@@ -10118,11 +10118,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 stillGroup.add(spout);
 
                 const fireGroup = new THREE.Group();
-                fireGroup.position.y = -height / 2;
+                fireGroup.position.y = -0.55;
                 const fireLayers = [
-                    { mat: torchOrangeFireMat, s: { w: 0.45, h: 0.18 }, speed: 0.8, offset: 0 },
-                    { mat: torchYellowFireMat, s: { w: 0.3, h: 0.14 }, speed: 1.1, offset: 0.3 },
-                    { mat: torchCoreFireMat, s: { w: 0.12, h: 0.1 }, speed: 1.4, offset: 0.6 }
+                    { mat: torchOrangeFireMat, s: { w: 0.6, h: 0.9 }, speed: 0.8, offset: 0 },
+                    { mat: torchYellowFireMat, s: { w: 0.4, h: 0.7 }, speed: 1.1, offset: 0.3 },
+                    { mat: torchCoreFireMat, s: { w: 0.15, h: 0.4 }, speed: 1.4, offset: 0.6 }
                 ];
                 fireLayers.forEach(layer => {
                     const flame = new THREE.Mesh(torchFireGeom, layer.mat);
@@ -10130,11 +10130,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     flame.userData.baseScale = { x: layer.s.w, y: layer.s.h, z: layer.s.w };
                     flame.userData.animSpeed = layer.speed;
                     flame.userData.animOffset = layer.offset;
+                    flame.position.y = -0.05;
                     fireGroup.add(flame);
                 });
                 stillGroup.add(fireGroup);
-                const fireLight = new THREE.PointLight(0xffaa00, 2.0, 5);
-                fireLight.position.y = -0.25;
+                const fireLight = new THREE.PointLight(0xffaa00, 2.5, 8);
+                fireLight.position.y = -0.4;
                 stillGroup.add(fireLight);
                 mesh = stillGroup;
                 initialMass = 12;
