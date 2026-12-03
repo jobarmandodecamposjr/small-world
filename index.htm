@@ -10066,15 +10066,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     campfireGroup.add(pot);
                 } else if (type === stoneGrateCampfireItemName) {
                     const supportGeometry = new THREE.DodecahedronGeometry(0.5, 0);
-                    for (const x of [-0.48, 0.48]) {
+                    for (const x of [-0.22, 0.22]) {
                         const support = new THREE.Mesh(supportGeometry, stoneMaterialMesh);
-                        support.scale.set(0.6, 1.2, 1.4);
-                        support.position.set(x, -0.2, 0);
+                        support.scale.set(0.3, 0.6, 0.7);
+                        support.position.set(x, -0.5, 0);
                         campfireGroup.add(support);
                     }
                     const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
                     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.17, 0.28, 10), potMaterial);
-                    pot.position.y = 0.54;
+                    pot.position.y = -0.06;
                     campfireGroup.add(pot);
                 }
 
