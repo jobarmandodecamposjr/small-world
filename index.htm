@@ -10000,18 +10000,20 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const campfireGroup = new THREE.Group();
                 const logMat = woodenBlockMaterialMesh || new THREE.MeshStandardMaterial({ color: 0xffffff });
                 if (type === stoneGrateCampfireItemName) {
-                    const logRadius = 0.055;
-                    const logGeometry = new THREE.CylinderGeometry(logRadius, logRadius, 0.42, 7);
-                    for (const [x, z, rotation] of [
-                        [-0.12, -0.1, 0.2],
-                        [-0.06, 0.08, -0.25],
-                        [0, -0.02, 0.1],
-                        [0.07, 0.1, -0.18],
-                        [0.12, -0.08, 0.28]
+                    const logRadius = 0.065;
+                    const logGeometry = new THREE.CylinderGeometry(logRadius, logRadius, 0.38, 7);
+                    for (const [z, y] of [
+                        [-0.03, -0.73],
+                        [0.03, -0.73],
+                        [0.03, -0.60],
+                        [-0.03, -0.60],
+                        [-0.03, -0.47],
+                        [0.03, -0.47],
+                        [0, -0.34]
                     ]) {
                         const log = new THREE.Mesh(logGeometry, logMat);
-                        log.rotation.set(0.15, rotation, Math.PI / 2);
-                        log.position.set(x, -height / 2 + logRadius, z);
+                        log.rotation.x = Math.PI / 2;
+                        log.position.set(0, y, z);
                         campfireGroup.add(log);
                     }
                 } else {
@@ -10074,7 +10076,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     }
                     const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
                     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.17, 0.28, 10), potMaterial);
-                    pot.position.y = -0.06;
+                    pot.position.y = -0.1;
                     campfireGroup.add(pot);
                 }
 
