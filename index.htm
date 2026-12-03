@@ -10096,29 +10096,39 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 activeCampfires.push(blockBody);
             } else if (type === clayStillItemName) {
                 ensureTorchAssets();
-                width = 0.7; height = 0.9; depth = 0.7;
+                width = 1.6; height = 1.6; depth = 1.5;
                 blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
                 blockBody.addShape(blockShape);
 
                 const stillGroup = new THREE.Group();
                 const clayMaterial = clayMaterialMesh;
                 const firewoodMaterial = woodenBlockMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x5a3822, roughness: 1 });
-                const firewoodRadius = 0.07;
-                const firewoodY = -height / 2 + firewoodRadius;
-                for (let i = 0; i < 3; i++) {
-                    const log = new THREE.Mesh(
-                        new THREE.CylinderGeometry(firewoodRadius, firewoodRadius, 0.58, 8),
-                        firewoodMaterial
-                    );
-                    log.rotation.z = Math.PI / 2;
-                    log.rotation.y = (i / 3) * Math.PI;
-                    log.position.y = firewoodY;
+                const supportGeometry = new THREE.DodecahedronGeometry(0.5, 0);
+                for (const x of [-0.22, 0.22]) {
+                    const support = new THREE.Mesh(supportGeometry, stoneMaterialMesh);
+                    support.scale.set(0.3, 0.6, 0.7);
+                    support.position.set(x, -0.5, 0);
+                    stillGroup.add(support);
+                }
+
+                const firewoodRadius = 0.025;
+                const firewoodGeometry = new THREE.CylinderGeometry(firewoodRadius, firewoodRadius, 0.42, 7);
+                for (const [x, y] of [
+                    [-0.045, -0.72],
+                    [0, -0.72],
+                    [0.045, -0.72],
+                    [-0.025, -0.65],
+                    [0.025, -0.65]
+                ]) {
+                    const log = new THREE.Mesh(firewoodGeometry, firewoodMaterial);
+                    log.rotation.x = Math.PI / 2;
+                    log.position.set(x, y, 0);
                     log.userData.isStillFirewood = true;
                     stillGroup.add(log);
                 }
 
                 const vessel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.35, 10), clayMaterial);
-                vessel.position.y = firewoodY + firewoodRadius + 0.35 / 2;
+                vessel.position.y = -0.025;
                 vessel.userData.isStillVessel = true;
                 stillGroup.add(vessel);
                 const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.16, 10), clayMaterial);
@@ -10128,8 +10138,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 lid.position.y = neck.position.y + 0.105;
                 stillGroup.add(lid);
                 const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.32, 8), clayMaterial);
-                spout.rotation.z = Math.PI / 2;
-                spout.position.set(0.23, neck.position.y + 0.01, 0);
+                spout.rotation.x = Math.PI / 2;
+                spout.position.set(0, neck.position.y + 0.01, 0.23);
                 stillGroup.add(spout);
 
                 const fireGroup = new THREE.Group();
@@ -16468,7 +16478,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === cutTrunkItemName || currentBlockType === firewoodItemName) { currentGhostWidth = 0.4; currentGhostHeight = 1.0; currentGhostDepth = 0.4; }
                     else if (currentBlockType === boxItemName) { currentGhostWidth = 1.0; currentGhostHeight = 1.0; currentGhostDepth = 1.0; }
                     else if (currentBlockType === basketItemName) { currentGhostWidth = 0.5; currentGhostHeight = 0.5; currentGhostDepth = 0.5; }
-                    else if (currentBlockType === clayStillItemName) { currentGhostWidth = 0.7; currentGhostHeight = 0.9; currentGhostDepth = 0.7; }
+                    else if (currentBlockType === clayStillItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === emptyJarItemName || currentBlockType === waterJarItemName) { currentGhostWidth = 0.36; currentGhostHeight = 0.44; currentGhostDepth = 0.36; }
                     else if (currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.5; currentGhostDepth = 0.6; }
                     else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.3; currentGhostDepth = 0.7; }
