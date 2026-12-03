@@ -2439,7 +2439,7 @@
                 accessBtn.textContent = "Usar Alambique";
                 addBtn.textContent = "Abastecer (1 Galho / 1 Lenha)";
                 if (useBtn) useBtn.classList.add('hidden');
-            } else if ([campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+            } else if ([campfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
                 title.textContent = itemDisplayNames[body.userData.type] || "Fogueira";
                 accessBtn.classList.add('hidden');
                 addBtn.textContent = "Abastecer (1 Galho / 1 Lenha)";
@@ -3258,7 +3258,6 @@
         const ropeItemName = 'corda';
         const fabricItemName = 'tecido';
         const campfireItemName = 'fogueira';
-        const ironGrateCampfireItemName = 'fogueira_trempe_ferro';
         const stoneGrateCampfireItemName = 'fogueira_trempe_pedra';
         const torchItemName = 'tocha';
         const riceItemName = 'arroz';
@@ -3315,7 +3314,6 @@
             { result: { name: 'tocha', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 1 }, { name: 'tecido', quantity: 1 }, { name: clayPotOilItemName, quantity: 1 }] },
             { result: { name: 'tocha', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 1 }, { name: 'tecido', quantity: 1 }, { name: glassPotOilItemName, quantity: 1 }] },
             { result: { name: 'fogueira', quantity: 1 }, ingredients: [{ name: 'galho', quantity: 3 }] },
-            { result: { name: ironGrateCampfireItemName, quantity: 1 }, ingredients: [{ name: campfireItemName, quantity: 1 }, { name: ironBarItemName, quantity: 4 }] },
             { result: { name: stoneGrateCampfireItemName, quantity: 1 }, ingredients: [{ name: campfireItemName, quantity: 1 }, { name: stoneItemName, quantity: 2 }] },
             { result: { name: 'forno', quantity: 1 }, ingredients: [{ name: 'pedra', quantity: 10 }, { name: 'areia', quantity: 1 }, { name: 'terra', quantity: 1 }, { name: 'fogueira', quantity: 1 }] },
             { result: { name: 'bancada_trabalho', quantity: 1 }, ingredients: [{ name: 'tronco_arvore', quantity: 10 }, { name: 'kit_ferramentas_bancada', quantity: 1 }] },
@@ -3436,7 +3434,6 @@
             [ropeItemName]: 'Corda',
             [fabricItemName]: 'Tecido',
             [campfireItemName]: 'Fogueira\nProporciona luz e calor',
-            [ironGrateCampfireItemName]: 'Fogueira com trempe de ferro',
             [stoneGrateCampfireItemName]: 'Fogueira com trempe de pedra',
             [torchItemName]: 'Tocha\nIlumina o caminho',
             [riceItemName]: 'Arroz (grão para plantar)',
@@ -3509,7 +3506,6 @@
             [ropeItemName]: 0.5,
             [fabricItemName]: 0.3,
             [campfireItemName]: 2.0,
-            [ironGrateCampfireItemName]: 5.0,
             [stoneGrateCampfireItemName]: 4.0,
             [riceItemName]: 0.1,
             [beansItemName]: 0.1,
@@ -4435,7 +4431,6 @@
             if (itemName === glassItemName) return "https://placehold.co/100x100/E0FFFF/FFFFFF?text=Vidro";
             if (itemName === fabricItemName) return "https://placehold.co/100x100/FFFFFF/000000?text=Tecido";
             if (itemName === campfireItemName) return "https://placehold.co/100x100/FF4500/FFFFFF?text=Fogueira";
-            if (itemName === ironGrateCampfireItemName) return "https://placehold.co/100x100/555555/FFFFFF?text=Fogueira+Ferro";
             if (itemName === stoneGrateCampfireItemName) return "https://placehold.co/100x100/777777/FFFFFF?text=Fogueira+Pedra";
             if (itemName === riceItemName) return "https://placehold.co/100x100/D9C27E/333333?text=Arroz";
             if (itemName === beansItemName) return "https://placehold.co/100x100/8B4513/FFFFFF?text=Feijao";
@@ -5626,7 +5621,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function createStone(position, quaternion) {
-            const stoneSize = { width: 1.2, height: 0.6, depth: 1.4 };
+            const stoneSize = { width: 0.3, height: 0.6, depth: 0.7 };
             const stoneShape = new CANNON.Box(new CANNON.Vec3(stoneSize.width / 2, stoneSize.height / 2, stoneSize.depth / 2));
             const stoneMaterial = stoneMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x888888 });
 
@@ -5672,7 +5667,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             const stoneGeom = new THREE.DodecahedronGeometry(0.5, 0);
             const stoneMesh = new THREE.Mesh(stoneGeom, stoneMaterial);
-            // Matches stoneSize (1.2, 0.6, 1.4) given radius 0.5 (diameter 1.0)
             stoneMesh.scale.set(stoneSize.width, stoneSize.height, stoneSize.depth);
 
             stoneMesh.userData.physicsBody = stoneBody;
@@ -9989,10 +9983,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     currentQuat.multiply(openRotation);
                     blockBody.quaternion.set(currentQuat.x, currentQuat.y, currentQuat.z, currentQuat.w);
                 }
-            } else if ([campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(type)) {
+            } else if ([campfireItemName, stoneGrateCampfireItemName].includes(type)) {
                 ensureTorchAssets();
-                width = type === ironGrateCampfireItemName ? 1.1 : (type === stoneGrateCampfireItemName ? 1.6 : 0.8);
-                height = type === ironGrateCampfireItemName ? 1.2 : (type === stoneGrateCampfireItemName ? 1.6 : 0.5);
+                width = type === stoneGrateCampfireItemName ? 1.6 : 0.8;
+                height = type === stoneGrateCampfireItemName ? 1.6 : 0.5;
                 depth = type === stoneGrateCampfireItemName ? 1.5 : 0.8;
                 blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
                 blockBody.addShape(blockShape);
@@ -10045,26 +10039,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 campfireGroup.add(fireGroup);
                 if (type === stoneGrateCampfireItemName) fireGroup.position.y = -0.55;
 
-                if (type === ironGrateCampfireItemName) {
-                    const ironMaterial = new THREE.MeshStandardMaterial({ color: 0x55585a, metalness: 0.8, roughness: 0.35 });
-                    const supportGeometry = new THREE.CylinderGeometry(0.025, 0.035, 1.0, 8);
-                    for (const x of [-0.48, 0.48]) {
-                        const support = new THREE.Mesh(supportGeometry, ironMaterial);
-                        support.position.set(x, -0.1, 0);
-                        campfireGroup.add(support);
-                    }
-                    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 8), ironMaterial);
-                    crossbar.rotation.z = Math.PI / 2;
-                    crossbar.position.y = 0.4;
-                    campfireGroup.add(crossbar);
-                    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), ironMaterial);
-                    chain.position.y = 0.33;
-                    campfireGroup.add(chain);
-                    const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
-                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.22, 10), potMaterial);
-                    pot.position.y = 0.13;
-                    campfireGroup.add(pot);
-                } else if (type === stoneGrateCampfireItemName) {
+                if (type === stoneGrateCampfireItemName) {
                     const supportGeometry = new THREE.DodecahedronGeometry(0.5, 0);
                     for (const x of [-0.22, 0.22]) {
                         const support = new THREE.Mesh(supportGeometry, stoneMaterialMesh);
@@ -12638,7 +12613,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     treeTrunkItemName, cutTrunkItemName, firewoodItemName, boxItemName, basketItemName,
                     bucketItemName, waterBucketItemName, saltWaterBucketItemName, clayStillItemName,
                     emptyJarItemName, waterJarItemName,
-                    stoneItemName, campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName, torchItemName, workbenchItemName, smallTableItemName,
+                    stoneItemName, campfireItemName, stoneGrateCampfireItemName, torchItemName, workbenchItemName, smallTableItemName,
                     mesaItemName, largeTableItemName, bigornaItemName, furnaceItemName, pestleItemName,
                     grassBedItemName, sleepingMatItemName, bedItemName, doorItemName, windowItemName
                 ];
@@ -12651,7 +12626,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 // Ferramentas de destruição e modificação de terreno
                 if (item.name === axeItemName || item.name === pickaxeItemName || item.name === shovelItemName || item.name === ironAxeItemName || item.name === ironPickaxeItemName || item.name === ironShovelItemName || item.name === branchItemName || item.name === dirtItemName || item.name === sandItemName) return 'destroy';
                 // Itens de colocação
-                if (item.name === cobItemName || item.name === floorItemName || item.name === riceItemName || item.name === beansItemName || item.name === treeSaplingItemName || item.name === appleSeedItemName || item.name === pineSeedItemName || item.name === coconutItemName || item.name === coconutSeedItemName || item.name === treeTrunkItemName || item.name === cutTrunkItemName || item.name === firewoodItemName || item.name === boxItemName || item.name === basketItemName || item.name === bucketItemName || item.name === waterBucketItemName || item.name === saltWaterBucketItemName || item.name === clayStillItemName || item.name === emptyJarItemName || item.name === waterJarItemName || item.name === raftItemName || item.name === stoneBlockItemName || item.name === woodenBlockItemName || item.name === stoneFloorItemName || item.name === woodenFloorItemName || item.name === stoneItemName || item.name === campfireItemName || item.name === ironGrateCampfireItemName || item.name === stoneGrateCampfireItemName || item.name === torchItemName || item.name === workbenchItemName || item.name === smallTableItemName || item.name === mesaItemName || item.name === largeTableItemName || item.name === bigornaItemName || item.name === furnaceItemName || item.name === pestleItemName || item.name === grassBedItemName || item.name === sleepingMatItemName || item.name === bedItemName || item.name === doorItemName || item.name === windowItemName) return 'place';
+                if (item.name === cobItemName || item.name === floorItemName || item.name === riceItemName || item.name === beansItemName || item.name === treeSaplingItemName || item.name === appleSeedItemName || item.name === pineSeedItemName || item.name === coconutItemName || item.name === coconutSeedItemName || item.name === treeTrunkItemName || item.name === cutTrunkItemName || item.name === firewoodItemName || item.name === boxItemName || item.name === basketItemName || item.name === bucketItemName || item.name === waterBucketItemName || item.name === saltWaterBucketItemName || item.name === clayStillItemName || item.name === emptyJarItemName || item.name === waterJarItemName || item.name === raftItemName || item.name === stoneBlockItemName || item.name === woodenBlockItemName || item.name === stoneFloorItemName || item.name === woodenFloorItemName || item.name === stoneItemName || item.name === campfireItemName || item.name === stoneGrateCampfireItemName || item.name === torchItemName || item.name === workbenchItemName || item.name === smallTableItemName || item.name === mesaItemName || item.name === largeTableItemName || item.name === bigornaItemName || item.name === furnaceItemName || item.name === pestleItemName || item.name === grassBedItemName || item.name === sleepingMatItemName || item.name === bedItemName || item.name === doorItemName || item.name === windowItemName) return 'place';
                 return null; // Retorna nulo se o item não tiver um tipo de ação conhecido
             }
 
@@ -13273,11 +13248,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         if (body.userData.type === doorItemName || body.userData.type === windowItemName) {
                             toggleDoor(body);
                             return true;
-                        } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+                        } else if (body.userData.type === stoneGrateCampfireItemName) {
                             openedCookingFire = body;
                             openCraftingMenu('cookingFire');
                             return true;
-                        } else if (body.userData.type === furnaceItemName || body.userData.type === campfireItemName || body.userData.type === ironGrateCampfireItemName || body.userData.type === stoneGrateCampfireItemName || body.userData.type === torchItemName || body.userData.type === clayStillItemName) {
+                        } else if (body.userData.type === furnaceItemName || body.userData.type === campfireItemName || body.userData.type === stoneGrateCampfireItemName || body.userData.type === torchItemName || body.userData.type === clayStillItemName) {
                             openFuelMenu(body);
                             return true;
                         } else if (body.userData.type === bigornaItemName) {
@@ -13459,7 +13434,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             world.removeBody(clickedBody);
                         }
 
-                        if (type === torchItemName || type === furnaceItemName || type === campfireItemName || type === ironGrateCampfireItemName || type === stoneGrateCampfireItemName || type === clayStillItemName) {
+                        if (type === torchItemName || type === furnaceItemName || type === campfireItemName || type === stoneGrateCampfireItemName || type === clayStillItemName) {
                             const campfireIndex = activeCampfires.indexOf(clickedBody);
                             if (campfireIndex !== -1) activeCampfires.splice(campfireIndex, 1);
                         }
@@ -13582,7 +13557,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === raftItemName && raftMaterialMesh) materialLoaded = true; // NOVO
                     else if (currentBlockType === stoneItemName) materialLoaded = true; // Pedra sempre carregada (usa material básico)
                     else if (currentBlockType === campfireItemName) materialLoaded = true;
-                    else if (currentBlockType === ironGrateCampfireItemName || currentBlockType === stoneGrateCampfireItemName) materialLoaded = true;
+                    else if (currentBlockType === stoneGrateCampfireItemName) materialLoaded = true;
                     else if (currentBlockType === torchItemName) materialLoaded = true;
                     else if (currentBlockType === grassBedItemName || currentBlockType === sleepingMatItemName || currentBlockType === bedItemName) materialLoaded = true;
                     else if (currentBlockType === cutTrunkItemName || currentBlockType === firewoodItemName) materialLoaded = true;
@@ -13619,7 +13594,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, clayStillItemName, null, { fuel: item.fuel, isOn: item.isOn });
                         } else if (currentBlockType === campfireItemName) {
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, campfireItemName, null, { fuel: item.fuel, isOn: item.isOn });
-                        } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(currentBlockType)) {
+                        } else if (currentBlockType === stoneGrateCampfireItemName) {
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, currentBlockType, null, { fuel: item.fuel, isOn: item.isOn });
                         } else if (currentBlockType === riceItemName || currentBlockType === beansItemName) {
                             createPlaceableBlock(ghostBlockMesh.position, ghostBlockMesh.quaternion, currentBlockType, null, { plantedAt: world.time });
@@ -13681,7 +13656,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     primaryToolForVisuals.name === doorItemName ||
                     primaryToolForVisuals.name === windowItemName ||
                     primaryToolForVisuals.name === campfireItemName ||
-                    primaryToolForVisuals.name === ironGrateCampfireItemName ||
                     primaryToolForVisuals.name === stoneGrateCampfireItemName ||
                     primaryToolForVisuals.name === torchItemName ||
                     primaryToolForVisuals.name === workbenchItemName ||
@@ -14366,12 +14340,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     if (cf.userData.isOn &&
                         rainIntensity > 0.05 &&
                         (cf.userData.type === campfireItemName ||
-                            cf.userData.type === ironGrateCampfireItemName ||
                             cf.userData.type === stoneGrateCampfireItemName ||
                             cf.userData.type === torchItemName)) {
                         const fireHeight = cf.userData.type === torchItemName
                             ? 1.0
-                            : (cf.userData.type === ironGrateCampfireItemName ? 1.5 : 0.9);
+                            : 0.9;
                         if (isPositionExposedToRain(
                             cf.position.x,
                             cf.position.z,
@@ -14820,7 +14793,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     addItemToInventory(backpackItems, { name: branchItemName, quantity: 2 });
                                     const fireIndex = activeCampfires.indexOf(destroyTargetBody);
                                     if (fireIndex !== -1) activeCampfires.splice(fireIndex, 1);
-                                } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(destroyTargetBody.userData.type)) {
+                                } else if (destroyTargetBody.userData.type === stoneGrateCampfireItemName) {
                                     addItemToInventory(backpackItems, {
                                         name: destroyTargetBody.userData.type,
                                         quantity: 1,
@@ -15307,7 +15280,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 const d = calculateWrappedDistance(playerPos, cf.position);
                                 if (cf.userData.type === torchItemName) {
                                     if (d < minTorchDist) minTorchDist = d;
-                                } else if (cf.userData.type === campfireItemName || cf.userData.type === ironGrateCampfireItemName || cf.userData.type === stoneGrateCampfireItemName || cf.userData.type === clayStillItemName) {
+                                } else if (cf.userData.type === campfireItemName || cf.userData.type === stoneGrateCampfireItemName || cf.userData.type === clayStillItemName) {
                                     if (d < minCampfireDist) minCampfireDist = d;
                                 }
                             });
@@ -15972,7 +15945,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                             interactionHintText = "(G) Guardar";
                                             identified = true;
                                         }
-                                    } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(targetType)) {
+                                    } else if (targetType === stoneGrateCampfireItemName) {
                                         interactionHintText = "(Botão Esq.) Ver receitas";
                                         if (firstIntersect.distance <= pickUpDistance) interactionHintText += " / (G) Guardar";
                                         identified = true;
@@ -16007,7 +15980,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     } else if (body.userData.type === torchItemName) {
                                         interactionHintText = "(Botão Esq.) Usar / (G) Guardar";
                                         identified = true;
-                                    } else if ([ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(body.userData.type)) {
+                                    } else if (body.userData.type === stoneGrateCampfireItemName) {
                                         interactionHintText = "(Botão Esq.) Ver receitas / (G) Guardar";
                                         identified = true;
                                     } else if (body.userData.type === campfireItemName) {
@@ -16260,7 +16233,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             ghostBlockMesh.geometry = new THREE.ConeGeometry(seedBaseData.visual.mound.radius, seedBaseData.visual.mound.height, 8);
                         } else if (currentBlockType === riceItemName || currentBlockType === beansItemName) {
                             ghostBlockMesh.geometry = new THREE.BoxGeometry(0.35, 0.5, 0.35);
-                        } else if (currentBlockType === ironGrateCampfireItemName || currentBlockType === stoneGrateCampfireItemName) {
+                        } else if (currentBlockType === stoneGrateCampfireItemName) {
                             ghostBlockMesh.geometry = new THREE.BoxGeometry(0.8, 0.8, 0.8);
                         } else if (currentBlockType === 'tronco_arvore') {
                             ghostBlockMesh.geometry = new THREE.CylinderGeometry(trunkRadius, trunkRadius, trunkHeight, trunkSegments);
@@ -16310,8 +16283,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         } else if (currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName) {
                             ghostBlockMesh.geometry = new THREE.CylinderGeometry(0.2, 0.15, 0.4, 12, 1, true);
                         } else if (currentBlockType === stoneItemName) {
-                            ghostBlockMesh.geometry = new THREE.DodecahedronGeometry(0.25, 0);
-                            ghostBlockMesh.scale.set(1.2, 0.6, 1.4);
+                            ghostBlockMesh.geometry = new THREE.DodecahedronGeometry(0.5, 0);
+                            ghostBlockMesh.scale.set(0.3, 0.6, 0.7);
                         } else if (currentBlockType === campfireItemName) {
                             ghostBlockMesh.geometry = new THREE.BoxGeometry(0, 0, 0);
                             const campfireGroup = new THREE.Group();
@@ -16481,9 +16454,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === clayStillItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === emptyJarItemName || currentBlockType === waterJarItemName) { currentGhostWidth = 0.36; currentGhostHeight = 0.44; currentGhostDepth = 0.36; }
                     else if (currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.5; currentGhostDepth = 0.6; }
-                    else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.3; currentGhostDepth = 0.7; }
+                    else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.3; currentGhostHeight = 0.6; currentGhostDepth = 0.7; }
                     else if (currentBlockType === campfireItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.5; currentGhostDepth = 0.8; }
-                    else if (currentBlockType === ironGrateCampfireItemName) { currentGhostWidth = 1.1; currentGhostHeight = 1.2; currentGhostDepth = 0.8; }
                     else if (currentBlockType === stoneGrateCampfireItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === torchItemName) { currentGhostWidth = 0.2; currentGhostHeight = 0.8; currentGhostDepth = 0.2; }
                     else if (currentBlockType === pestleItemName) { currentGhostWidth = 0.4; currentGhostHeight = 0.3; currentGhostDepth = 0.4; }
@@ -18438,6 +18410,27 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         // Função para carregar os dados de salvamento e reconstruir o jogo
         function loadGameState(saveData) {
             if (!saveData || !saveData.player) return;
+
+            const retiredIronGrateCampfireItemName = 'fogueira_trempe_ferro';
+            const migrateRetiredCampfireItems = value => {
+                if (!value || typeof value !== 'object') return;
+                if (Array.isArray(value)) {
+                    value.forEach(migrateRetiredCampfireItems);
+                    return;
+                }
+
+                if (value.name === retiredIronGrateCampfireItemName) {
+                    value.name = stoneGrateCampfireItemName;
+                }
+                if (value.type === retiredIronGrateCampfireItemName) {
+                    value.type = stoneGrateCampfireItemName;
+                    if (value.position && Number.isFinite(value.position.y)) {
+                        value.position.y += 0.2;
+                    }
+                }
+                Object.values(value).forEach(migrateRetiredCampfireItems);
+            };
+            migrateRetiredCampfireItems(saveData);
 
             for (let i = birds.length - 1; i >= 0; i--) {
                 scene.remove(birds[i].mesh);
