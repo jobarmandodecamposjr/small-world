@@ -5621,7 +5621,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function createStone(position, quaternion) {
-            const stoneSize = { width: 0.3, height: 0.6, depth: 0.7 };
+            const stoneSize = { width: 0.6, height: 0.3, depth: 0.7 };
             const stoneShape = new CANNON.Box(new CANNON.Vec3(stoneSize.width / 2, stoneSize.height / 2, stoneSize.depth / 2));
             const stoneMaterial = stoneMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x888888 });
 
@@ -16284,7 +16284,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             ghostBlockMesh.geometry = new THREE.CylinderGeometry(0.2, 0.15, 0.4, 12, 1, true);
                         } else if (currentBlockType === stoneItemName) {
                             ghostBlockMesh.geometry = new THREE.DodecahedronGeometry(0.5, 0);
-                            ghostBlockMesh.scale.set(0.3, 0.6, 0.7);
+                            ghostBlockMesh.scale.set(0.6, 0.3, 0.7);
                         } else if (currentBlockType === campfireItemName) {
                             ghostBlockMesh.geometry = new THREE.BoxGeometry(0, 0, 0);
                             const campfireGroup = new THREE.Group();
@@ -16454,7 +16454,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === clayStillItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === emptyJarItemName || currentBlockType === waterJarItemName) { currentGhostWidth = 0.36; currentGhostHeight = 0.44; currentGhostDepth = 0.36; }
                     else if (currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.5; currentGhostDepth = 0.6; }
-                    else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.3; currentGhostHeight = 0.6; currentGhostDepth = 0.7; }
+                    else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.3; currentGhostDepth = 0.7; }
                     else if (currentBlockType === campfireItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.5; currentGhostDepth = 0.8; }
                     else if (currentBlockType === stoneGrateCampfireItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === torchItemName) { currentGhostWidth = 0.2; currentGhostHeight = 0.8; currentGhostDepth = 0.2; }
