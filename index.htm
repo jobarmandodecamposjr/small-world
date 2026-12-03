@@ -10000,18 +10000,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const campfireGroup = new THREE.Group();
                 const logMat = woodenBlockMaterialMesh || new THREE.MeshStandardMaterial({ color: 0xffffff });
                 if (type === stoneGrateCampfireItemName) {
-                    const logRadius = 0.035;
-                    const logGeometry = new THREE.CylinderGeometry(logRadius, logRadius, 0.11, 7);
-                    for (const [z, y] of [
-                        [-0.08, -0.72],
+                    const logRadius = 0.025;
+                    const logGeometry = new THREE.CylinderGeometry(logRadius, logRadius, 0.42, 7);
+                    for (const [x, y] of [
+                        [-0.045, -0.72],
                         [0, -0.72],
-                        [0.08, -0.72],
-                        [-0.04, -0.65],
-                        [0.04, -0.65]
+                        [0.045, -0.72],
+                        [-0.025, -0.65],
+                        [0.025, -0.65]
                     ]) {
                         const log = new THREE.Mesh(logGeometry, logMat);
-                        log.rotation.z = Math.PI / 2;
-                        log.position.set(0, y, z);
+                        log.rotation.x = Math.PI / 2;
+                        log.position.set(x, y, 0);
                         campfireGroup.add(log);
                     }
                 } else {
