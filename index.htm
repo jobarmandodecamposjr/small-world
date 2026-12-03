@@ -9991,24 +9991,27 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
             } else if ([campfireItemName, ironGrateCampfireItemName, stoneGrateCampfireItemName].includes(type)) {
                 ensureTorchAssets();
-                width = type === ironGrateCampfireItemName ? 1.1 : (type === stoneGrateCampfireItemName ? 1.4 : 0.8);
-                height = type === ironGrateCampfireItemName ? 1.2 : (type === stoneGrateCampfireItemName ? 0.6 : 0.5);
-                depth = 0.8;
+                width = type === ironGrateCampfireItemName ? 1.1 : (type === stoneGrateCampfireItemName ? 1.6 : 0.8);
+                height = type === ironGrateCampfireItemName ? 1.2 : (type === stoneGrateCampfireItemName ? 1.6 : 0.5);
+                depth = type === stoneGrateCampfireItemName ? 1.5 : 0.8;
                 blockShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, depth / 2));
                 blockBody.addShape(blockShape);
 
                 const campfireGroup = new THREE.Group();
                 const logMat = woodenBlockMaterialMesh || new THREE.MeshStandardMaterial({ color: 0xffffff });
                 if (type === stoneGrateCampfireItemName) {
-                    const logGeometry = new THREE.CylinderGeometry(0.045, 0.045, 0.15, 7);
+                    const logRadius = 0.055;
+                    const logGeometry = new THREE.CylinderGeometry(logRadius, logRadius, 0.42, 7);
                     for (const [x, z, rotation] of [
-                        [-0.045, -0.04, 0.2],
-                        [0.045, 0, -0.25],
-                        [0, 0.045, 0.1]
+                        [-0.12, -0.1, 0.2],
+                        [-0.06, 0.08, -0.25],
+                        [0, -0.02, 0.1],
+                        [0.07, 0.1, -0.18],
+                        [0.12, -0.08, 0.28]
                     ]) {
                         const log = new THREE.Mesh(logGeometry, logMat);
                         log.rotation.set(0.15, rotation, Math.PI / 2);
-                        log.position.set(x, -0.22, z);
+                        log.position.set(x, -height / 2 + logRadius, z);
                         campfireGroup.add(log);
                     }
                 } else {
@@ -10040,6 +10043,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 });
 
                 campfireGroup.add(fireGroup);
+                if (type === stoneGrateCampfireItemName) fireGroup.position.y = -0.55;
 
                 if (type === ironGrateCampfireItemName) {
                     const ironMaterial = new THREE.MeshStandardMaterial({ color: 0x55585a, metalness: 0.8, roughness: 0.35 });
@@ -10061,24 +10065,21 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     pot.position.y = 0.13;
                     campfireGroup.add(pot);
                 } else if (type === stoneGrateCampfireItemName) {
-                    const supportMaterial = new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 1 });
-                    for (const x of [-0.43, 0.43]) {
-                        const support = new THREE.Mesh(
-                            new THREE.CylinderGeometry(0.22, 0.27, 0.48, 7),
-                            supportMaterial
-                        );
-                        support.position.set(x, -0.06, 0);
-                        support.rotation.y = x < 0 ? 0.12 : -0.12;
+                    const supportGeometry = new THREE.DodecahedronGeometry(0.5, 0);
+                    for (const x of [-0.48, 0.48]) {
+                        const support = new THREE.Mesh(supportGeometry, stoneMaterialMesh);
+                        support.scale.set(0.6, 1.2, 1.4);
+                        support.position.set(x, -0.2, 0);
                         campfireGroup.add(support);
                     }
                     const potMaterial = clayMaterialMesh || new THREE.MeshStandardMaterial({ color: 0x9b5638, roughness: 1 });
-                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.22, 10), potMaterial);
-                    pot.position.y = 0.29;
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.17, 0.28, 10), potMaterial);
+                    pot.position.y = 0.54;
                     campfireGroup.add(pot);
                 }
 
                 const light = new THREE.PointLight(0xffaa00, 2.5, 8);
-                light.position.set(0, 0.3, 0);
+                light.position.set(0, type === stoneGrateCampfireItemName ? -0.4 : 0.3, 0);
                 campfireGroup.add(light);
 
                 mesh = campfireGroup;
@@ -16473,7 +16474,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     else if (currentBlockType === stoneItemName) { currentGhostWidth = 0.6; currentGhostHeight = 0.3; currentGhostDepth = 0.7; }
                     else if (currentBlockType === campfireItemName) { currentGhostWidth = 0.8; currentGhostHeight = 0.5; currentGhostDepth = 0.8; }
                     else if (currentBlockType === ironGrateCampfireItemName) { currentGhostWidth = 1.1; currentGhostHeight = 1.2; currentGhostDepth = 0.8; }
-                    else if (currentBlockType === stoneGrateCampfireItemName) { currentGhostWidth = 1.4; currentGhostHeight = 0.6; currentGhostDepth = 0.8; }
+                    else if (currentBlockType === stoneGrateCampfireItemName) { currentGhostWidth = 1.6; currentGhostHeight = 1.6; currentGhostDepth = 1.5; }
                     else if (currentBlockType === torchItemName) { currentGhostWidth = 0.2; currentGhostHeight = 0.8; currentGhostDepth = 0.2; }
                     else if (currentBlockType === pestleItemName) { currentGhostWidth = 0.4; currentGhostHeight = 0.3; currentGhostDepth = 0.4; }
                     else if (currentBlockType === doorItemName) { currentGhostWidth = 1.2; currentGhostHeight = 2.4; currentGhostDepth = 0.1; }
