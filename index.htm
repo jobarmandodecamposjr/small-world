@@ -16704,7 +16704,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         placementPosition.z = snappedUnwrappedZ - visualOffsetZ;
                                     }
 
-                                    if (currentBlockType === 'muda_arvore' || currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === riceItemName || currentBlockType === beansItemName || currentBlockType === dirtItemName || currentBlockType === sandItemName || currentBlockType === raftItemName || currentBlockType === torchItemName || currentBlockType === workbenchItemName || currentBlockType === smallTableItemName || currentBlockType === mesaItemName || currentBlockType === largeTableItemName || currentBlockType === bigornaItemName || currentBlockType === furnaceItemName || currentBlockType === pestleItemName || currentBlockType === doorItemName || currentBlockType === windowItemName || currentBlockType === boxItemName) {
+                                    if (currentBlockType === clayStillItemName && hitNormal.y > 0) {
+                                        basePosition.y = hitPoint.y + currentGhostHeight / 2;
+                                    }
+
+                                    if (currentBlockType === 'muda_arvore' || currentBlockType === appleItemName || currentBlockType === appleSeedItemName || currentBlockType === pineSeedItemName || currentBlockType === coconutItemName || currentBlockType === coconutSeedItemName || currentBlockType === riceItemName || currentBlockType === beansItemName || currentBlockType === dirtItemName || currentBlockType === sandItemName || currentBlockType === raftItemName || currentBlockType === torchItemName || currentBlockType === workbenchItemName || currentBlockType === smallTableItemName || currentBlockType === mesaItemName || currentBlockType === largeTableItemName || currentBlockType === bigornaItemName || currentBlockType === furnaceItemName || currentBlockType === pestleItemName || currentBlockType === doorItemName || currentBlockType === windowItemName || currentBlockType === boxItemName || currentBlockType === clayStillItemName) {
                                         placementPosition.y = basePosition.y;
                                     } else {
                                         const n_y = Math.round((basePosition.y - islandSurfaceHeight) / currentGhostHeight - 0.5);
@@ -18571,6 +18575,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const quat = c.quaternion ? new THREE.Quaternion(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w) : null;
                     const stage = c.growthStage || null;
                     const extraData = c.userData || null;
+                    const savedDimensions = extraData?.randomizedDimensions;
+                    if (c.type === clayStillItemName &&
+                        Number.isFinite(savedDimensions?.height) &&
+                        savedDimensions.height < 1.6) {
+                        pos.y += (1.6 - savedDimensions.height) / 2;
+                    }
 
                     if (c.type === stoneItemName) {
                         createStone(pos, quat || new THREE.Quaternion());
