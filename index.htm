@@ -1665,6 +1665,7 @@
         let destroyTargetPosition = null;
         let destroyTargetMaterialType = null;
         let lastWoodCutSoundTime = 0;
+        let lastDigParticleTime = 0;
         let destructionComplete = false; // NOVO: Flag para gerenciar o estado de destruição
         let currentMound = null; // NOVO: Referência ao buraco que está sendo cavado
         const moundGrowthStages = [0.25, 0.5, 0.75, 1.0]; // NOVO: Estágios de crescimento
@@ -4043,7 +4044,8 @@
             particlesGroup.add(dustParticles); // Add particles to the scene at the specified position
         }
 
-        function getDiggingEffectPosition(mound) {
+        function getDiggingEffectPosition(mound, hitPoint = null) {
+            if (hitPoint) return hitPoint.clone();
             const position = mound.position.clone();
             if (!mound.isPrecise && typeof window.getActualHeight === 'function') {
                 position.y = window.getActualHeight(position.x, position.z);
@@ -10546,12 +10548,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         // Function to clear all smoke particles
         function clearSmokeEffects() {
-            smokeParticles.forEach(particle => {
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const particle = smokeParticles[i];
+                if (particle.userData.source === 'fire') continue;
                 particlesGroup.remove(particle);
                 if (particle.geometry) particle.geometry.dispose();
                 if (particle.material) particle.material.dispose();
-            });
-            smokeParticles.length = 0;
+                smokeParticles.splice(i, 1);
+            }
         }
 
         // Function to create a smoke effect at a given position
@@ -10587,27 +10591,44 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             const lifetime = 3.2;
             const material = new THREE.MeshBasicMaterial({
-                color: 0x555555,
+                color: 0x666666,
                 transparent: true,
-                opacity: 0.22,
+                opacity: 0.38,
                 depthWrite: false
             });
-            const particle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), material);
+            const particle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), material);
             particle.position.copy(position);
-            particle.scale.setScalar(0.5 + Math.random() * 0.5);
+            particle.scale.setScalar(0.8 + Math.random() * 0.5);
             particle.userData.velocity = new THREE.Vector3(
-                (Math.random() - 0.5) * 0.08,
-                0.12 + Math.random() * 0.08,
-                (Math.random() - 0.5) * 0.08
+                (Math.random() - 0.5) * 0.12,
+                0.18 + Math.random() * 0.12,
+                (Math.random() - 0.5) * 0.12
             );
             particle.userData.lifetime = lifetime;
             particle.userData.maxLifetime = lifetime;
             particle.userData.initialOpacity = material.opacity;
+            particle.userData.source = 'fire';
             particlesGroup.add(particle);
             smokeParticles.push(particle);
         }
 
-        function getFireSmokePosition(fireGroup) {
+        function getFireSmokePosition(fireGroup, fireBody = null) {
+            const type = fireBody?.userData?.type;
+            const structureSmokeHeight = type === furnaceItemName
+                ? 0.7
+                : type === clayStillItemName
+                    ? 0.45
+                    : type === stoneGrateCampfireItemName
+                        ? 0.25
+                        : null;
+            if (structureSmokeHeight !== null) {
+                return new THREE.Vector3(
+                    fireBody.position.x,
+                    fireBody.position.y + structureSmokeHeight,
+                    fireBody.position.z
+                );
+            }
+
             const flame = fireGroup.children.find(
                 child => child instanceof THREE.Mesh && child.userData.baseScale
             );
@@ -12957,7 +12978,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         }
 
                         if (currentMound) {
-                            destroyTargetDigInfo = { mound: currentMound, isBuilding: isBuilding };
+                            destroyTargetDigInfo = {
+                                mound: currentMound,
+                                isBuilding: isBuilding,
+                                hitPoint: hitPoint.clone()
+                            };
                             const surfaceHeight = getSurfaceHeight(hitPoint.x, hitPoint.z);
                             // Pedra começa ~4.5 unidades abaixo da superfície natural
                             const isStoneLayer = hitPoint.y < surfaceHeight - 4.5;
@@ -14440,7 +14465,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                         if (now - (cf.userData.lastSmokeTime || 0) >= 500) {
                             cf.userData.lastSmokeTime = now;
-                            createFireSmokeEffect(getFireSmokePosition(fg));
+                            createFireSmokeEffect(getFireSmokePosition(fg, cf));
                         }
 
                         // Keep fire upright regardless of torch tilt
@@ -14531,9 +14556,24 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     }
                 }
 
-                // Efeitos de partículas unificados
-                if (destroyTargetDigInfo && Math.random() < 0.5) {
-                    createSmokeEffect(getDiggingEffectPosition(destroyTargetDigInfo.mound), destroyTargetColor);
+                // Emite poeira no ponto atual da mira enquanto o jogador mantém a ação pressionada
+                if (destroyTargetDigInfo && !destroyTargetDigInfo.isBuilding && now - lastDigParticleTime >= 150) {
+                    lastDigParticleTime = now;
+                    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                    const currentIntersect = getFirstValidIntersect(
+                        raycaster.intersectObjects(raycastTargets, true)
+                    );
+                    if (currentIntersect &&
+                        currentIntersect.distance <= destroyDistance &&
+                        islandMeshes.some(island => island && island.mesh === currentIntersect.object)) {
+                        destroyTargetDigInfo.hitPoint.copy(currentIntersect.point);
+                        destroyTargetPosition.copy(currentIntersect.point);
+                    }
+                    createSmokeEffect(
+                        getDiggingEffectPosition(destroyTargetDigInfo.mound, destroyTargetDigInfo.hitPoint),
+                        destroyTargetColor,
+                        0.5
+                    );
                 } else if (destroyTargetMountainInfo && Math.random() < 0.3) {
                     createSmokeEffect(destroyTargetMountainInfo.position, destroyTargetColor);
                 }
@@ -14676,7 +14716,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 updateBackpackDisplay();
                             } else {
                                 // Lógica original de cavar buraco
-                                createDustCloud(getDiggingEffectPosition(mound), destroyTargetColor);
+                                createDustCloud(
+                                    getDiggingEffectPosition(mound, destroyTargetDigInfo.hitPoint),
+                                    destroyTargetColor
+                                );
                                 mound.growthStage++;
 
                                 // Remove capim próximo quando um estágio de escavação é concluído (barra de progresso)
@@ -17616,6 +17659,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 particle.userData.lifetime -= delta;
                 if (particle.userData.lifetime <= 0) {
                     particlesGroup.remove(particle);
+                    if (particle.userData.source === 'fire') {
+                        particle.geometry.dispose();
+                        particle.material.dispose();
+                    }
                     smokeParticles.splice(i, 1);
                 } else {
                     particle.position.add(particle.userData.velocity.clone().multiplyScalar(delta));
