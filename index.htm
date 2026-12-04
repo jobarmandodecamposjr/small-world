@@ -13201,12 +13201,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         return;
                     }
 
-                    // Calcula o multiplicador
-                    let multiplier;
-                    const strongMultiplier = 1.0; // Multiplicador para a ferramenta correta
-                    const branchMultiplier = 4.0; // Bem lento
-                    const weakMultiplier = 10.0;  // Muito mais lento (Mão) para incentivar o uso de ferramentas
-
                     const isBuildingAction = (heldItemName === dirtItemName || heldItemName === sandItemName);
 
                     // Define se o alvo é um bloco ou piso de barro/pedra (requer picareta)
@@ -13224,33 +13218,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         (isPickaxe && (materialType === 'stone' || isCobOrStoneBlockTarget)) ||
                         ((heldItemName === shovelItemName || heldItemName === ironShovelItemName) && materialType === 'earth');
 
-                    if (isCorrectTool) {
-                        if (isBuildingAction) {
-                            multiplier = 1.0;
-                        } else if (heldItemName === pickaxeItemName && [cobItemName, floorItemName].includes(target.body?.userData?.type)) {
-                            multiplier = 2.0; // Picareta de pedra destrói bloco e piso de barro em 1.5s (mais fácil, mas não muito rápido)
-                        } else if (heldItemName === pickaxeItemName && isCobOrStoneBlockTarget) {
-                            multiplier = 3.0; // Picareta de pedra demorará mais tempo (6.0s) para bloco e piso de pedra
-                        } else if ((heldItemName === shovelItemName && materialType === 'earth') ||
-                            (isPickaxe && (materialType === 'stone' || isCobOrStoneBlockTarget)) ||
-                            (heldItemName === ironShovelItemName && materialType === 'earth') ||
-                            ((heldItemName === axeItemName || heldItemName === ironAxeItemName) && target.isCapim)) {
-                            multiplier = 0.3; // Mais rápido com a ferramenta correta
-                        } else {
-                            multiplier = strongMultiplier;
-                        }
-
-                        // Aplica bônus de velocidade para ferramentas de ferro (faz as funções mais rápido)
-                        if (isIronTool) {
-                            multiplier *= 0.5; // Dobro da velocidade
-                        }
-                    } else if (heldItemName === branchItemName && (materialType === 'stone' || materialType === 'earth')) {
-                        multiplier = branchMultiplier;
-                    } else {
-                        multiplier = weakMultiplier; // Aplica penalidade se a ferramenta não for a correta
-                    }
-
-                    targetDestroyTime = baseDurability * multiplier;
+                    const hasDurableTool = getToolMaxDurability(heldItemName) !== null;
+                    targetDestroyTime = isCorrectTool && hasDurableTool
+                        ? (isIronTool ? 5 : 15)
+                        : baseDurability * (isCorrectTool
+                            ? 1
+                            : heldItemName === branchItemName && (materialType === 'stone' || materialType === 'earth')
+                                ? 4
+                                : 10);
                     destroyTargetMaterialType = materialType;
                     lastWoodCutSoundTime = Date.now();
 
