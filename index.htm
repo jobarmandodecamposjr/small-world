@@ -2399,6 +2399,7 @@
         let currentDayForMeteor = -1; // NOVO: Dia atual para controle de checagem
         let activeMeteors = [];
         let activeCampfires = [];
+        let lastHeldTorchSmokeTime = 0;
         let heldTorchGroup, heldFireGroup, heldTorchLight; // NOVO: Elementos da tocha segurada
         let torchStickMat, torchBundleMat, torchStrapMat, torchOrangeFireMat, torchYellowFireMat, torchCoreFireMat, torchFireGeom; // Torch materials/geom for reuse
         const fireVisualScale = 0.5;
@@ -10581,6 +10582,40 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
+        function createFireSmokeEffect(position) {
+            if (!position) return;
+
+            const lifetime = 3.2;
+            const material = new THREE.MeshBasicMaterial({
+                color: 0x555555,
+                transparent: true,
+                opacity: 0.22,
+                depthWrite: false
+            });
+            const particle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), material);
+            particle.position.copy(position);
+            particle.scale.setScalar(0.5 + Math.random() * 0.5);
+            particle.userData.velocity = new THREE.Vector3(
+                (Math.random() - 0.5) * 0.08,
+                0.12 + Math.random() * 0.08,
+                (Math.random() - 0.5) * 0.08
+            );
+            particle.userData.lifetime = lifetime;
+            particle.userData.maxLifetime = lifetime;
+            particle.userData.initialOpacity = material.opacity;
+            particlesGroup.add(particle);
+            smokeParticles.push(particle);
+        }
+
+        function getFireSmokePosition(fireGroup) {
+            const flame = fireGroup.children.find(
+                child => child instanceof THREE.Mesh && child.userData.baseScale
+            );
+            const position = (flame || fireGroup).getWorldPosition(new THREE.Vector3());
+            if (flame) position.y += flame.scale.y;
+            return position;
+        }
+
 
 
         let currentHfMatrix = null;
@@ -14403,6 +14438,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                         if (!fg.visible) return;
 
+                        if (now - (cf.userData.lastSmokeTime || 0) >= 500) {
+                            cf.userData.lastSmokeTime = now;
+                            createFireSmokeEffect(getFireSmokePosition(fg));
+                        }
+
                         // Keep fire upright regardless of torch tilt
                         if (cf.userData.type === torchItemName) {
                             const parentQuat = new THREE.Quaternion();
@@ -15820,6 +15860,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         fire.rotation.set(swayX, now * 0.001 + offset, swayZ);
                     }
                 });
+
+                if (heldItem.isOn && now - lastHeldTorchSmokeTime >= 500) {
+                    lastHeldTorchSmokeTime = now;
+                    createFireSmokeEffect(getFireSmokePosition(heldFireGroup));
+                }
             } else {
                 heldTorchGroup.visible = false;
             }
@@ -17574,7 +17619,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     smokeParticles.splice(i, 1);
                 } else {
                     particle.position.add(particle.userData.velocity.clone().multiplyScalar(delta));
-                    particle.material.opacity = (particle.userData.lifetime / 4.5) * 0.3; // Fade out proporcional à opacidade inicial (0.3)
+                    const maxLifetime = particle.userData.maxLifetime || 4.5;
+                    const initialOpacity = particle.userData.initialOpacity || 0.3;
+                    particle.material.opacity = (particle.userData.lifetime / maxLifetime) * initialOpacity;
                     particle.scale.addScalar(0.01); // Grow faster
                 }
             }
