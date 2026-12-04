@@ -4042,6 +4042,14 @@
             particlesGroup.add(dustParticles); // Add particles to the scene at the specified position
         }
 
+        function getDiggingEffectPosition(mound) {
+            const position = mound.position.clone();
+            if (!mound.isPrecise && typeof window.getActualHeight === 'function') {
+                position.y = window.getActualHeight(position.x, position.z);
+            }
+            return position;
+        }
+
         // Função para mostrar a tela de opções e pausar o jogo
         function showOptionsScreen() {
             gamePaused = true;
@@ -14485,7 +14493,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 // Efeitos de partículas unificados
                 if (destroyTargetDigInfo && Math.random() < 0.5) {
-                    createSmokeEffect(destroyTargetDigInfo.mound.position, destroyTargetColor);
+                    createSmokeEffect(getDiggingEffectPosition(destroyTargetDigInfo.mound), destroyTargetColor);
                 } else if (destroyTargetMountainInfo && Math.random() < 0.3) {
                     createSmokeEffect(destroyTargetMountainInfo.position, destroyTargetColor);
                 }
@@ -14628,7 +14636,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 updateBackpackDisplay();
                             } else {
                                 // Lógica original de cavar buraco
-                                createDustCloud(mound.position, destroyTargetColor);
+                                createDustCloud(getDiggingEffectPosition(mound), destroyTargetColor);
                                 mound.growthStage++;
 
                                 // Remove capim próximo quando um estágio de escavação é concluído (barra de progresso)
