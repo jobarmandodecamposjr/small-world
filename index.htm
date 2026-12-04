@@ -2379,6 +2379,8 @@
         let moonLight;
         let ambientLight;
         let sunMesh, moonMesh, starField;
+        const sunHorizonColor = new THREE.Color(0xff4a24);
+        const currentSunColor = new THREE.Color(0xffffff);
         const dayDuration = 300; // 5 minutos = 300 segundos
         let hourHandElement, minuteHandElement;
 
@@ -11420,7 +11422,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             scene.add(moonLight);
 
             // Malhas do Sol e da Lua
-            const sunGeometry = new THREE.SphereGeometry(32, 32, 32);
+            const sunGeometry = new THREE.SphereGeometry(16, 32, 32);
             const sunMaterial = new THREE.MeshBasicMaterial({
                 color: 0xffffff,
                 transparent: true,
@@ -11444,7 +11446,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             sunMesh.add(sunGlow);
             sunMesh.userData.glow = sunGlow;
 
-            const moonGeometry = new THREE.SphereGeometry(72, 32, 32);
+            const moonGeometry = new THREE.SphereGeometry(36, 32, 32);
             const moonTexture = textureLoader.load(
                 moonTextureURL,
                 texture => {
@@ -17285,11 +17287,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Ajusta a opacidade do Sol e da Lua para ficarem bastante ofuscados durante a chuva (quase somem no máximo)
             const celestialOpacity = Math.max(0.03, 1.0 - (rainIntensity * 0.96));
             sunMesh.material.opacity = celestialOpacity;
-            moonMesh.material.opacity = celestialOpacity;
 
             // Intensidades baseadas na altitude real (Y) relativa ao jogador
             const sunAltitude = sunY / orbitRadius;
             const moonAltitude = moonY / orbitRadius;
+            const daylight = Math.max(0, Math.min(1, sunAltitude));
+            const horizonFactor = 1 - Math.max(0, Math.min(1, sunAltitude / 0.3));
+            currentSunColor.setRGB(1, 1, 1).lerp(sunHorizonColor, horizonFactor);
+            sunMesh.material.color.copy(currentSunColor);
+            moonMesh.material.opacity = celestialOpacity * (1 - daylight * 0.85);
             sunMesh.userData.glow.material.opacity = celestialOpacity * Math.max(0, Math.min(1, sunAltitude * 1.5));
 
             // Sincroniza estrelas com a posição da câmera e órbita
