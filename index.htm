@@ -4515,6 +4515,31 @@
                     slotDiv.appendChild(fuelContainer);
                 }
 
+                if (initializeToolDurability(item)) {
+                    const durabilityPercent = item.toolDurability / item.maxToolDurability;
+                    const durabilityContainer = document.createElement('div');
+                    durabilityContainer.style.position = 'absolute';
+                    durabilityContainer.style.bottom = '2px';
+                    durabilityContainer.style.left = '2px';
+                    durabilityContainer.style.right = '2px';
+                    durabilityContainer.style.height = '4px';
+                    durabilityContainer.style.background = 'rgba(0,0,0,0.55)';
+                    durabilityContainer.style.borderRadius = '2px';
+                    durabilityContainer.style.overflow = 'hidden';
+                    durabilityContainer.style.pointerEvents = 'none';
+
+                    const durabilityFill = document.createElement('div');
+                    durabilityFill.style.height = '100%';
+                    durabilityFill.style.width = `${durabilityPercent * 100}%`;
+                    durabilityFill.style.background = durabilityPercent > 0.5
+                        ? '#4ade80'
+                        : durabilityPercent > 0.25
+                            ? '#facc15'
+                            : '#ef4444';
+                    durabilityContainer.appendChild(durabilityFill);
+                    slotDiv.appendChild(durabilityContainer);
+                }
+
                 // Define o ícone com base no nome do item
                 img.src = getItemIconURL(item.name);
                 img.classList.add('slot-icon');
@@ -4562,7 +4587,10 @@
                     const fullName = itemDisplayNames[item.name] || item.name;
                     const weightPerItem = itemWeights[item.name] || 0;
                     const totalWeight = weightPerItem * item.quantity;
-                    tooltipElement.textContent = `${fullName}\n(Peso: ${totalWeight.toFixed(1)}kg)`;
+                    const toolDurability = initializeToolDurability(item)
+                        ? `\nDurabilidade: ${Math.ceil(item.toolDurability)} / ${item.maxToolDurability}`
+                        : '';
+                    tooltipElement.textContent = `${fullName}${toolDurability}\n(Peso: ${totalWeight.toFixed(1)}kg)`;
                     tooltipElement.classList.add('visible');
                     const rect = e.currentTarget.getBoundingClientRect();
                     tooltipElement.style.left = `${rect.left + rect.width / 2 - tooltipElement.offsetWidth / 2}px`;
@@ -4701,6 +4729,77 @@
             return (currentWeight + weightPerItem * quantity) <= maxWeight;
         }
 
+        function getToolMaxDurability(itemName) {
+            if ([ironAxeItemName, ironPickaxeItemName, ironShovelItemName].includes(itemName)) return 80;
+            if ([axeItemName, pickaxeItemName, shovelItemName].includes(itemName)) return 40;
+            return null;
+        }
+
+        function initializeToolDurability(item) {
+            if (!item) return false;
+            const maxDurability = getToolMaxDurability(item.name);
+            if (maxDurability === null) return false;
+
+            item.maxToolDurability = maxDurability;
+            if (!Number.isFinite(item.toolDurability)) {
+                item.toolDurability = maxDurability;
+            }
+            item.toolDurability = Math.max(0, Math.min(maxDurability, item.toolDurability));
+            return true;
+        }
+
+        function migrateStackedTools(inventoryArray, overflowInventory = null) {
+            for (let i = 0; i < inventoryArray.length; i++) {
+                const item = inventoryArray[i];
+                if (!initializeToolDurability(item)) continue;
+
+                const quantity = Math.max(1, Math.floor(item.quantity || 1));
+                item.quantity = 1;
+                for (let copyIndex = 1; copyIndex < quantity; copyIndex++) {
+                    const copy = {
+                        name: item.name,
+                        quantity: 1,
+                        toolDurability: item.maxToolDurability,
+                        maxToolDurability: item.maxToolDurability
+                    };
+                    const emptyIndex = inventoryArray === beltItems
+                        ? inventoryArray.findIndex((slot, slotIndex) => slotIndex > 0 && slot === null)
+                        : inventoryArray.findIndex(slot => slot === null);
+
+                    if (emptyIndex !== -1) {
+                        inventoryArray[emptyIndex] = copy;
+                    } else if (overflowInventory) {
+                        addItemToInventory(overflowInventory, copy, Infinity, true, true);
+                    } else {
+                        inventoryArray.push(copy);
+                    }
+                }
+            }
+        }
+
+        function consumeEquippedToolDurability() {
+            const item = beltItems[selectedSlotIndex];
+            if (!initializeToolDurability(item)) return false;
+
+            item.toolDurability = Math.max(0, item.toolDurability - 1);
+            if (item.toolDurability > 0) {
+                updateUI();
+                return false;
+            }
+
+            const toolName = (itemDisplayNames[item.name] || item.name).split('\n')[0];
+            if (item.quantity > 1) {
+                item.quantity--;
+                item.toolDurability = item.maxToolDurability;
+            } else {
+                beltItems[selectedSlotIndex] = null;
+                isAttemptingToDestroy = false;
+            }
+            showNotification(`${toolName} quebrou!`);
+            updateUI();
+            return beltItems[selectedSlotIndex] !== item;
+        }
+
         // Helper function to add item to inventory (belt or backpack)
         function addItemToInventory(inventoryArray, itemToAdd, maxWeight = Infinity, force = false, suppressNotification = false) {
             if (!force && maxWeight !== Infinity && !canAddWeight(inventoryArray, maxWeight, itemToAdd)) {
@@ -4708,9 +4807,30 @@
                 return false;
             }
 
+            const isTool = initializeToolDurability(itemToAdd);
+            if (isTool && itemToAdd.quantity > 1) {
+                const quantity = itemToAdd.quantity;
+                let allAdded = true;
+                for (let i = 0; i < quantity; i++) {
+                    const tool = {
+                        ...itemToAdd,
+                        quantity: 1,
+                        toolDurability: i === 0 ? itemToAdd.toolDurability : itemToAdd.maxToolDurability
+                    };
+                    allAdded = addItemToInventory(
+                        inventoryArray,
+                        tool,
+                        maxWeight,
+                        force,
+                        suppressNotification
+                    ) && allAdded;
+                }
+                return allAdded;
+            }
+
             let added = false;
             // Stack only items without per-item state such as fuel or bucket water volume.
-            if (itemToAdd.fuel === undefined && itemToAdd.waterFillProgress === undefined) {
+            if (!isTool && itemToAdd.fuel === undefined && itemToAdd.waterFillProgress === undefined) {
                 for (let i = 0; i < inventoryArray.length; i++) {
                     // Skip the hand slot (beltItems[0]) when trying to stack or find empty slot
                     if (inventoryArray === beltItems && i === 0) continue;
@@ -4940,7 +5060,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
             }
             // Case 3: Stack items if same type
-            else if (selectedItem && item && selectedItem.item.name === item.name) {
+            else if (selectedItem && item && selectedItem.item.name === item.name &&
+                !initializeToolDurability(item)) {
                 if (containerType === 'chest' && openedChest) {
                     const maxW = openedChest.userData.maxWeight;
                     if (!canAddWeight(getInventoryByLocation(containerType), maxW, selectedItem.item)) {
@@ -14615,8 +14736,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     createSmokeEffect(destroyTargetMountainInfo.position, destroyTargetColor);
                 }
 
-
                 if (destroyProgress >= targetDestroyTime) {
+                    const equippedToolBroke = consumeEquippedToolDurability();
                      if (destroyTargetDigInfo) {
                         const mound = destroyTargetDigInfo.mound;
                         const isBuilding = destroyTargetDigInfo.isBuilding;
@@ -14997,6 +15118,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         isDestroying = false;
                         progressContainer.style.display = 'none';
                     }
+                    if (equippedToolBroke) stopDestruction();
                 } else {
                     // Atualiza a barra de progresso
                     const progressPercentage = Math.min((destroyProgress / targetDestroyTime) * 100, 100);
@@ -18633,6 +18755,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (saveData.inventory.beltItems) beltItems = saveData.inventory.beltItems;
                 if (saveData.inventory.backpackItems) backpackItems = saveData.inventory.backpackItems;
                 if (saveData.inventory.selectedSlotIndex !== undefined) selectedSlotIndex = saveData.inventory.selectedSlotIndex;
+                migrateStackedTools(beltItems, backpackItems);
+                migrateStackedTools(backpackItems);
+                maintainBackpack();
                 if (typeof updateUI === 'function') updateUI();
             }
             if ((saveData.version || 0) < 2) {
