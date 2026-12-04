@@ -1549,6 +1549,21 @@
             return new THREE.CanvasTexture(canvas);
         }
 
+        function createSunGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const context = canvas.getContext('2d');
+            const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+            gradient.addColorStop(0, 'rgba(255, 248, 190, 0.9)');
+            gradient.addColorStop(0.22, 'rgba(255, 220, 90, 0.6)');
+            gradient.addColorStop(0.55, 'rgba(255, 190, 35, 0.2)');
+            gradient.addColorStop(1, 'rgba(255, 170, 0, 0)');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            return new THREE.CanvasTexture(canvas);
+        }
+
 
         // Variáveis globais para cena, câmera, renderizador e mundo da física
         let scene, camera, renderer, world;
@@ -1922,6 +1937,7 @@
             addAsset("Textura de Terra (Chão)", "Textura", groundTextureURL);
             addAsset("Textura de Areia (Praia)", "Textura", sandTextureURL);
             addAsset("Textura de Capim (Chão)", "Textura", capimTextureURL);
+            addAsset("Textura da Lua", "Textura", moonTextureURL);
 
             if (typeof itemDisplayNames !== 'undefined') {
                 for (const key in itemDisplayNames) {
@@ -3639,6 +3655,7 @@
         const capimTextureURL = "https://dl.dropbox.com/scl/fi/gdiu7zb9234a8jm68z7f3/textura-de-terra.png?rlkey=li8ncb3e8px530q9kjuu6t7e2&st=31pn526c&dl=0";
         const inferiorDirtTextureURL = holeTextureURL;
         const seabedTextureURL = sandTextureURL;
+        const moonTextureURL = 'https://dl.dropbox.com/scl/fi/nz7u8afakvckq9sh7y7ij/lua.png?rlkey=xz18g30o619x4t7wybskbw4il&st=b4rvd9uo&dl=0';
 
         // Geometrias e materiais compartilhados
         const capimSharedGeometry = new THREE.CylinderGeometry(0, 0.1, 1, 4);
@@ -11402,25 +11419,47 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             moonLight.shadow.normalBias = 0.02;
             scene.add(moonLight);
 
-            // Malhas do Sol e da Lua (Esferas 3D com brilho) - Reduzido 20%
+            // Malhas do Sol e da Lua
             const sunGeometry = new THREE.SphereGeometry(32, 32, 32);
-            const sunMaterial = new THREE.MeshStandardMaterial({
-                color: 0xffcc00,
-                emissive: 0xffaa00,
-                emissiveIntensity: 1,
+            const sunMaterial = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
                 transparent: true,
-                fog: false
+                fog: false,
+                depthWrite: false
             });
             sunMesh = new THREE.Mesh(sunGeometry, sunMaterial);
             scene.add(sunMesh);
 
-            const moonGeometry = new THREE.SphereGeometry(72, 32, 32);
-            const moonMaterial = new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                emissive: 0xffffff,
-                emissiveIntensity: 1,
+            const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: createSunGlowTexture(),
+                color: 0xffd34d,
                 transparent: true,
+                opacity: 1,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
                 fog: false
+            }));
+            sunGlow.scale.set(190, 190, 1);
+            sunGlow.renderOrder = -1;
+            sunMesh.add(sunGlow);
+            sunMesh.userData.glow = sunGlow;
+
+            const moonGeometry = new THREE.SphereGeometry(72, 32, 32);
+            const moonTexture = textureLoader.load(
+                moonTextureURL,
+                texture => {
+                    texture.encoding = THREE.sRGBEncoding;
+                    texture.needsUpdate = true;
+                },
+                undefined,
+                error => console.error('Falha ao carregar a textura da Lua:', error)
+            );
+            const moonMaterial = new THREE.MeshBasicMaterial({
+                map: moonTexture,
+                color: 0xffffff,
+                transparent: true,
+                fog: false,
+                depthWrite: false
             });
             moonMesh = new THREE.Mesh(moonGeometry, moonMaterial);
             scene.add(moonMesh);
@@ -17251,6 +17290,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Intensidades baseadas na altitude real (Y) relativa ao jogador
             const sunAltitude = sunY / orbitRadius;
             const moonAltitude = moonY / orbitRadius;
+            sunMesh.userData.glow.material.opacity = celestialOpacity * Math.max(0, Math.min(1, sunAltitude * 1.5));
 
             // Sincroniza estrelas com a posição da câmera e órbita
             if (starField) {
