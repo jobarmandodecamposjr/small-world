@@ -17293,9 +17293,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const moonAltitude = moonY / orbitRadius;
             const daylight = Math.max(0, Math.min(1, sunAltitude));
             const horizonFactor = 1 - Math.max(0, Math.min(1, sunAltitude / 0.3));
+            const moonHorizonOpacity = Math.max(0, Math.min(1, moonAltitude / 0.15));
             currentSunColor.setRGB(1, 1, 1).lerp(sunHorizonColor, horizonFactor);
             sunMesh.material.color.copy(currentSunColor);
-            moonMesh.material.opacity = celestialOpacity * (1 - daylight * 0.85);
+            moonMesh.material.opacity = celestialOpacity * (1 - daylight * 0.85) * moonHorizonOpacity;
             sunMesh.userData.glow.material.opacity = celestialOpacity * Math.max(0, Math.min(1, sunAltitude * 1.5));
 
             // Sincroniza estrelas com a posição da câmera e órbita
