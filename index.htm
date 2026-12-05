@@ -1564,6 +1564,21 @@
             return new THREE.CanvasTexture(canvas);
         }
 
+        function createMoonGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const context = canvas.getContext('2d');
+            const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+            gradient.addColorStop(0, 'rgba(230, 238, 255, 0.28)');
+            gradient.addColorStop(0.35, 'rgba(205, 220, 255, 0.16)');
+            gradient.addColorStop(0.7, 'rgba(180, 205, 255, 0.06)');
+            gradient.addColorStop(1, 'rgba(160, 190, 255, 0)');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            return new THREE.CanvasTexture(canvas);
+        }
+
 
         // Variáveis globais para cena, câmera, renderizador e mundo da física
         let scene, camera, renderer, world;
@@ -11463,8 +11478,23 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 fog: false,
                 depthWrite: false
             });
+            moonMaterial.color.setRGB(1.18, 1.18, 1.18);
             moonMesh = new THREE.Mesh(moonGeometry, moonMaterial);
             scene.add(moonMesh);
+
+            const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: createMoonGlowTexture(),
+                color: 0xc7d8ff,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            }));
+            moonGlow.scale.set(150, 150, 1);
+            moonGlow.renderOrder = -1;
+            moonMesh.add(moonGlow);
+            moonMesh.userData.glow = moonGlow;
 
             // Estrelas (Star Field) - Agora um Grupo com múltiplas camadas
             starField = new THREE.Group();
@@ -17297,6 +17327,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             currentSunColor.setRGB(1, 1, 1).lerp(sunHorizonColor, horizonFactor);
             sunMesh.material.color.copy(currentSunColor);
             moonMesh.material.opacity = celestialOpacity * (1 - daylight * 0.85) * moonHorizonOpacity;
+            moonMesh.userData.glow.material.opacity = moonMesh.material.opacity * 0.75;
             sunMesh.userData.glow.material.opacity = celestialOpacity * Math.max(0, Math.min(1, sunAltitude * 1.5));
 
             // Sincroniza estrelas com a posição da câmera e órbita
