@@ -11421,7 +11421,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             scene.add(moonLight);
 
             // Malhas do Sol e da Lua
-            const sunGeometry = new THREE.SphereGeometry(16, 32, 32);
+            const sunGeometry = new THREE.SphereGeometry(8, 32, 32);
             const sunMaterial = new THREE.MeshBasicMaterial({
                 color: 0xffffff,
                 transparent: true,
@@ -11440,7 +11440,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 depthWrite: false,
                 fog: false
             }));
-            sunGlow.scale.set(190, 190, 1);
+            sunGlow.scale.set(95, 95, 1);
             sunGlow.renderOrder = -1;
             sunMesh.add(sunGlow);
             sunMesh.userData.glow = sunGlow;
