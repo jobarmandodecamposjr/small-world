@@ -11445,7 +11445,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             sunMesh.add(sunGlow);
             sunMesh.userData.glow = sunGlow;
 
-            const moonGeometry = new THREE.SphereGeometry(36, 32, 32);
+            const moonGeometry = new THREE.SphereGeometry(18, 32, 32);
             const moonTexture = textureLoader.load(
                 moonTextureURL,
                 texture => {
@@ -11462,7 +11462,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 fog: false,
                 depthWrite: false
             });
-            moonMaterial.color.setRGB(1.65, 1.65, 1.65);
+            moonMaterial.color.setRGB(3.3, 3.3, 3.3);
             moonMesh = new THREE.Mesh(moonGeometry, moonMaterial);
             scene.add(moonMesh);
 
