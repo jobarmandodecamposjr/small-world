@@ -2568,6 +2568,7 @@
         let activeMeteors = [];
         const targetIronOreCount = 3;
         let pendingMeteorRespawns = [];
+        let pendingStoneMeteorRespawn = null;
         let activeCampfires = [];
         let lastHeldTorchSmokeTime = 0;
         let heldTorchGroup, heldFireGroup, heldTorchLight; // NOVO: Elementos da tocha segurada
@@ -5803,6 +5804,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             ).length;
         }
 
+        function getStoneCount() {
+            return collectibleBoxes.filter(({ body }) =>
+                body.userData?.type === stoneItemName
+            ).length;
+        }
+
+        function getActiveMeteorCount(resourceType) {
+            return activeMeteors.filter(meteor => meteor.resourceType === resourceType).length;
+        }
+
         function createIronOre(position) {
             createDroppableItem(
                 new THREE.Vector3(position.x, position.y + 0.5, position.z),
@@ -5813,7 +5824,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             oreEntry.body.userData.isMeteorIronOre = true;
         }
 
-        function findIronOreSpawnPosition() {
+        function findMeteorLandingPosition() {
             for (let attempt = 0; attempt < targetIronOreCount * 30; attempt++) {
                 const angle = Math.random() * Math.PI * 2;
                 const distance = 5 + Math.random() * (beachRadius - 25);
@@ -5835,9 +5846,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function ensureIronOrePopulation() {
-            let accountedFor = getIronOreCount() + pendingMeteorRespawns.length + activeMeteors.length;
+            let accountedFor = getIronOreCount() +
+                pendingMeteorRespawns.length +
+                getActiveMeteorCount(ironOreItemName);
             while (accountedFor < targetIronOreCount) {
-                const position = findIronOreSpawnPosition();
+                const position = findMeteorLandingPosition();
                 if (!position) break;
                 createIronOre(position);
                 accountedFor++;
@@ -5847,12 +5860,22 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         function scheduleMeteorRespawn() {
             const accountedFor = getIronOreCount() +
                 pendingMeteorRespawns.length +
-                activeMeteors.length;
+                getActiveMeteorCount(ironOreItemName);
             if (accountedFor >= targetIronOreCount) return;
 
             pendingMeteorRespawns.push(world.time + Math.random() * dayDuration);
             pendingMeteorRespawns.sort((a, b) => a - b);
             nextMeteorCheckTime = pendingMeteorRespawns[0];
+        }
+
+        function scheduleStoneMeteorRespawn() {
+            if (getActiveMeteorCount(stoneItemName) > 0) return;
+
+            const accountedFor = getStoneCount() +
+                (pendingStoneMeteorRespawn === null ? 0 : 1);
+            if (accountedFor >= targetStoneCount || pendingStoneMeteorRespawn !== null) return;
+
+            pendingStoneMeteorRespawn = world.time + Math.random() * dayDuration;
         }
 
 
@@ -6045,13 +6068,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             raycastTargetsNeedUpdate = true;
         }
 
-        function spawnMeteor(forcedX = null, forcedZ = null) {
+        function spawnMeteor(forcedX = null, forcedZ = null, resourceType = ironOreItemName) {
             let targetX, targetZ;
             if (forcedX !== null && forcedZ !== null) {
                 targetX = forcedX;
                 targetZ = forcedZ;
             } else {
-                const targetPosition = findIronOreSpawnPosition();
+                const targetPosition = findMeteorLandingPosition();
                 if (!targetPosition) return;
                 targetX = targetPosition.x;
                 targetZ = targetPosition.z;
@@ -6149,6 +6172,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 target: target,
                 direction: direction,
                 speed: speed,
+                resourceType: resourceType,
                 fallGain: fallGain,
                 fallSubOsc: fallSubOsc,
                 fallNoiseSource: fallNoiseSource,
@@ -6160,10 +6184,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             while (pendingMeteorRespawns.length > 0 &&
                 pendingMeteorRespawns[0] <= world.time) {
                 pendingMeteorRespawns.shift();
-                if (getIronOreCount() + activeMeteors.length < targetIronOreCount) {
-                    const targetPosition = findIronOreSpawnPosition();
+                if (getIronOreCount() + getActiveMeteorCount(ironOreItemName) < targetIronOreCount) {
+                    const targetPosition = findMeteorLandingPosition();
                     if (targetPosition) {
-                        spawnMeteor(targetPosition.x, targetPosition.z);
+                        spawnMeteor(targetPosition.x, targetPosition.z, ironOreItemName);
                     } else {
                         pendingMeteorRespawns.push(world.time + 5);
                         pendingMeteorRespawns.sort((a, b) => a - b);
@@ -6173,6 +6197,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             nextMeteorCheckTime = pendingMeteorRespawns.length > 0
                 ? pendingMeteorRespawns[0]
                 : -1;
+
+            if (pendingStoneMeteorRespawn !== null && pendingStoneMeteorRespawn <= world.time) {
+                pendingStoneMeteorRespawn = null;
+                if (getStoneCount() + getActiveMeteorCount(stoneItemName) < targetStoneCount) {
+                    const targetPosition = findMeteorLandingPosition();
+                    if (targetPosition) {
+                        spawnMeteor(targetPosition.x, targetPosition.z, stoneItemName);
+                    } else {
+                        pendingStoneMeteorRespawn = world.time + 5;
+                    }
+                }
+            }
 
             for (let i = activeMeteors.length - 1; i >= 0; i--) {
                 const meteor = activeMeteors[i];
@@ -6204,6 +6240,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (distToTarget < 1.0 || meteor.mesh.position.y <= meteor.target.y) {
                     onMeteorImpact(meteor);
                     activeMeteors.splice(i, 1);
+                    if (meteor.resourceType === stoneItemName) {
+                        scheduleStoneMeteorRespawn();
+                    }
                 }
             }
         }
@@ -6314,7 +6353,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 terrainAffectedMounds.push(mound);
             }
 
-            if (getIronOreCount() < targetIronOreCount) {
+            if (meteor.resourceType === stoneItemName) {
+                if (getStoneCount() < targetStoneCount) {
+                    createStone(pos, new THREE.Quaternion());
+                }
+            } else if (getIronOreCount() < targetIronOreCount) {
                 createIronOre(pos);
             }
 
@@ -14559,6 +14602,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     addItemToInventory(backpackItems, collectedItem);
                     if (itemType === ironOreItemName) {
                         scheduleMeteorRespawn();
+                    } else if (itemType === stoneItemName) {
+                        scheduleStoneMeteorRespawn();
                     }
                     updateBackpackDisplay();
                     playSyntheticCollectSound();
@@ -15012,7 +15057,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const newVal = parseInt(stoneDensitySlider.value);
                     if (newVal > targetStoneCount) {
                         targetStoneCount = newVal;
-                        if (isWorldReady) respawnStone();
+                        if (isWorldReady) {
+                            respawnStone();
+                            scheduleStoneMeteorRespawn();
+                        }
                     } else {
                         targetStoneCount = newVal;
                         // Remoção imediata se diminuir a densidade
@@ -19022,6 +19070,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             populateBirdNests();
             populateStones(); // NOVO: Popula a ilha com pedras
             ensureIronOrePopulation();
+            scheduleStoneMeteorRespawn();
 
             // Solicita o bloqueio do ponteiro imediatamente ao iniciar
             if (renderer && renderer.domElement) {
@@ -19713,7 +19762,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     time: world ? world.time : 0,
                     targetRainIntensity: typeof targetRainIntensity !== 'undefined' ? targetRainIntensity : 0,
                     snowCover,
-                    pendingMeteorRespawns: pendingMeteorRespawns.slice()
+                    pendingMeteorRespawns: pendingMeteorRespawns.slice(),
+                    pendingStoneMeteorRespawn
                 },
                 placedConstructions: placedConstructionsData,
                 groundItems: groundItemsData,
@@ -19827,6 +19877,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     ? saveData.worldState.pendingMeteorRespawns.filter(Number.isFinite).sort((a, b) => a - b)
                     : [];
                 nextMeteorCheckTime = pendingMeteorRespawns[0] ?? -1;
+                pendingStoneMeteorRespawn = Number.isFinite(saveData.worldState.pendingStoneMeteorRespawn)
+                    ? saveData.worldState.pendingStoneMeteorRespawn
+                    : null;
                 if (Number.isFinite(saveData.worldState.snowCover)) {
                     snowCover = Math.max(0, Math.min(1, saveData.worldState.snowCover));
                 }
@@ -19999,6 +20052,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 Math.max(0, targetIronOreCount - getIronOreCount())
             );
             ensureIronOrePopulation();
+            scheduleStoneMeteorRespawn();
             ensureMinimumCrops();
             populateBirdNests();
             raycastTargetsNeedUpdate = true;
