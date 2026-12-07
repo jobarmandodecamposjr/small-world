@@ -8740,8 +8740,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             windLeaves.instanceMatrix.needsUpdate = true;
 
             if (windGainNode && windFilterNode && gameAudioContext) {
+                const isUnderwater = camera.position.y < waterLevel &&
+                    hasWaterAt(camera.position.x, camera.position.z);
+                const isAtSea = !isUnderwater &&
+                    hasWaterAt(playerBody.position.x, playerBody.position.z);
+                const windVolume = isUnderwater ? 0 : windIntensity * (isAtSea ? 0.16 : 0.035);
                 windGainNode.gain.setTargetAtTime(
-                    gamePaused ? 0 : windIntensity * 0.22,
+                    gamePaused ? 0 : windVolume,
                     gameAudioContext.currentTime,
                     0.3
                 );
