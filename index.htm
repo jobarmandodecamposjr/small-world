@@ -1822,6 +1822,14 @@
         let preRainThunderTimer = null;
         let rainDropsStarted = false;
         let lightningEffects = [];
+        let windStreaks = null;
+        let windLeaves = null;
+        let windSand = null;
+        let windIntensity = 0.25;
+        let targetWindIntensity = 0.45;
+        let windGustTimer = 0;
+        let windDirection = Math.random() * Math.PI * 2;
+        let targetWindDirection = windDirection;
         let lastRainCameraPos = new THREE.Vector3();
         let lastOcclusionPos = new THREE.Vector3();
         let rainOcclusionHeightmap = new Float32Array(30 * 30);
@@ -8596,6 +8604,190 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             rainParticles.visible = false;
         }
 
+        function createWindSystem() {
+            const streakCount = 100;
+            const streakGeometry = new THREE.BufferGeometry();
+            streakGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(streakCount * 6), 3));
+            windStreaks = new THREE.LineSegments(
+                streakGeometry,
+                new THREE.LineBasicMaterial({ color: 0xe7e2cc, transparent: true, opacity: 0.12, depthWrite: false })
+            );
+            windStreaks.frustumCulled = false;
+            windStreaks.userData.particles = Array.from({ length: streakCount }, () => ({
+                x: (Math.random() - 0.5) * 80,
+                y: (Math.random() - 0.5) * 36,
+                z: (Math.random() - 0.5) * 80
+            }));
+            scene.add(windStreaks);
+
+            const leafShape = new THREE.Shape();
+            leafShape.moveTo(-0.12, 0);
+            leafShape.quadraticCurveTo(0, 0.07, 0.12, 0);
+            leafShape.quadraticCurveTo(0, -0.07, -0.12, 0);
+            const leafGeometry = new THREE.ShapeGeometry(leafShape);
+            windLeaves = new THREE.InstancedMesh(
+                leafGeometry,
+                new THREE.MeshBasicMaterial({ color: 0x7d9842, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false }),
+                24
+            );
+            windLeaves.frustumCulled = false;
+            windLeaves.userData.particles = Array.from({ length: 24 }, () => ({
+                x: (Math.random() - 0.5) * 80,
+                y: (Math.random() - 0.5) * 30,
+                z: (Math.random() - 0.5) * 80,
+                rotation: Math.random() * Math.PI * 2,
+                scale: 0.65 + Math.random() * 0.7,
+                flutter: Math.random() * Math.PI * 2
+            }));
+            scene.add(windLeaves);
+
+            const sandCount = 120;
+            const sandGeometry = new THREE.BufferGeometry();
+            sandGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sandCount * 3), 3));
+            sandGeometry.setDrawRange(0, 0);
+            windSand = new THREE.Points(
+                sandGeometry,
+                new THREE.PointsMaterial({ color: 0xc9ae7a, size: 0.045, transparent: true, opacity: 0.55, depthWrite: false })
+            );
+            windSand.frustumCulled = false;
+            windSand.userData.particles = Array.from({ length: sandCount }, () => ({
+                x: (Math.random() - 0.5) * 80,
+                y: (Math.random() - 0.5) * 30,
+                z: (Math.random() - 0.5) * 80
+            }));
+            scene.add(windSand);
+        }
+
+        function updateWind(delta) {
+            if (!windStreaks || !windLeaves || !windSand) return;
+
+            windGustTimer -= delta;
+            if (windGustTimer <= 0) {
+                targetWindIntensity = 0.15 + Math.random() * 0.85;
+                targetWindDirection = Math.random() * Math.PI * 2;
+                windGustTimer = 5 + Math.random() * 12;
+            }
+
+            const blend = 1 - Math.exp(-delta * 0.35);
+            windIntensity += (targetWindIntensity - windIntensity) * blend;
+            let directionDelta = targetWindDirection - windDirection;
+            directionDelta = Math.atan2(Math.sin(directionDelta), Math.cos(directionDelta));
+            windDirection += directionDelta * blend;
+
+            const directionX = Math.cos(windDirection);
+            const directionZ = Math.sin(windDirection);
+            const windSpeed = 3 + windIntensity * 24;
+            const particleBounds = 42;
+            const streakLength = 0.2 + windIntensity * 1.1;
+            const streaks = windStreaks.userData.particles;
+            const streakPositions = windStreaks.geometry.attributes.position.array;
+            const visibleStreaks = Math.floor(12 + windIntensity * streaks.length);
+
+            windStreaks.position.copy(camera.position);
+            windStreaks.material.opacity = 0.04 + windIntensity * 0.16;
+            windStreaks.geometry.setDrawRange(0, visibleStreaks * 2);
+            windStreaks.visible = windIntensity > 0.08;
+
+            for (let i = 0; i < streaks.length; i++) {
+                const particle = streaks[i];
+                particle.x += directionX * windSpeed * delta;
+                particle.z += directionZ * windSpeed * delta;
+                if (Math.abs(particle.x) > particleBounds || Math.abs(particle.z) > particleBounds) {
+                    if (Math.abs(directionX) > Math.abs(directionZ)) {
+                        particle.x = directionX > 0 ? -particleBounds : particleBounds;
+                        particle.z = (Math.random() - 0.5) * particleBounds * 2;
+                    } else {
+                        particle.z = directionZ > 0 ? -particleBounds : particleBounds;
+                        particle.x = (Math.random() - 0.5) * particleBounds * 2;
+                    }
+                    particle.y = (Math.random() - 0.5) * 36;
+                }
+
+                const offset = i * 6;
+                streakPositions[offset] = particle.x;
+                streakPositions[offset + 1] = particle.y;
+                streakPositions[offset + 2] = particle.z;
+                streakPositions[offset + 3] = particle.x - directionX * streakLength;
+                streakPositions[offset + 4] = particle.y - 0.04;
+                streakPositions[offset + 5] = particle.z - directionZ * streakLength;
+            }
+            windStreaks.geometry.attributes.position.needsUpdate = true;
+
+            const leaves = windLeaves.userData.particles;
+            const visibleLeaves = windIntensity < 0.28
+                ? 0
+                : Math.floor(((windIntensity - 0.28) / 0.72) * leaves.length);
+            const leafPosition = new THREE.Vector3();
+            const leafScale = new THREE.Vector3();
+            const leafQuaternion = new THREE.Quaternion();
+            const leafEuler = new THREE.Euler();
+            const leafMatrix = new THREE.Matrix4();
+            windLeaves.position.copy(camera.position);
+            windLeaves.visible = visibleLeaves > 0;
+
+            for (let i = 0; i < leaves.length; i++) {
+                const leaf = leaves[i];
+                if (i < visibleLeaves) {
+                    leaf.x += directionX * windSpeed * delta * 0.72;
+                    leaf.z += directionZ * windSpeed * delta * 0.72;
+                    leaf.y += Math.sin(world.time * 2 + leaf.flutter) * delta * 0.8;
+                    leaf.rotation += delta * (2 + windIntensity * 5);
+                    if (Math.abs(leaf.x) > particleBounds || Math.abs(leaf.z) > particleBounds) {
+                        if (Math.abs(directionX) > Math.abs(directionZ)) {
+                            leaf.x = directionX > 0 ? -particleBounds : particleBounds;
+                            leaf.z = (Math.random() - 0.5) * particleBounds * 2;
+                        } else {
+                            leaf.z = directionZ > 0 ? -particleBounds : particleBounds;
+                            leaf.x = (Math.random() - 0.5) * particleBounds * 2;
+                        }
+                        leaf.y = (Math.random() - 0.5) * 30;
+                    }
+                    leafPosition.set(leaf.x, leaf.y, leaf.z);
+                    leafEuler.set(leaf.rotation, leaf.rotation * 0.7, leaf.rotation * 0.35);
+                    leafQuaternion.setFromEuler(leafEuler);
+                    leafScale.set(leaf.scale, leaf.scale, leaf.scale);
+                } else {
+                    leafPosition.set(0, -100, 0);
+                    leafQuaternion.identity();
+                    leafScale.set(0, 0, 0);
+                }
+                leafMatrix.compose(leafPosition, leafQuaternion, leafScale);
+                windLeaves.setMatrixAt(i, leafMatrix);
+            }
+            windLeaves.instanceMatrix.needsUpdate = true;
+
+            const sand = windSand.userData.particles;
+            const sandPositions = windSand.geometry.attributes.position.array;
+            const visibleSand = windIntensity < 0.62
+                ? 0
+                : Math.floor(((windIntensity - 0.62) / 0.38) * sand.length);
+            windSand.position.copy(camera.position);
+            windSand.material.opacity = 0.2 + windIntensity * 0.45;
+            windSand.geometry.setDrawRange(0, visibleSand);
+            windSand.visible = visibleSand > 0;
+
+            for (let i = 0; i < sand.length; i++) {
+                const particle = sand[i];
+                particle.x += directionX * windSpeed * delta;
+                particle.z += directionZ * windSpeed * delta;
+                if (Math.abs(particle.x) > particleBounds || Math.abs(particle.z) > particleBounds) {
+                    if (Math.abs(directionX) > Math.abs(directionZ)) {
+                        particle.x = directionX > 0 ? -particleBounds : particleBounds;
+                        particle.z = (Math.random() - 0.5) * particleBounds * 2;
+                    } else {
+                        particle.z = directionZ > 0 ? -particleBounds : particleBounds;
+                        particle.x = (Math.random() - 0.5) * particleBounds * 2;
+                    }
+                    particle.y = (Math.random() - 0.5) * 30;
+                }
+                const offset = i * 3;
+                sandPositions[offset] = particle.x;
+                sandPositions[offset + 1] = particle.y;
+                sandPositions[offset + 2] = particle.z;
+            }
+            windSand.geometry.attributes.position.needsUpdate = true;
+        }
+
         function initRainAudio() {
             try {
                 gameAudioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -14536,6 +14728,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             requestAnimationFrame(animate);
 
             if (isFainted) {
+                if (windStreaks) windStreaks.visible = false;
+                if (windLeaves) windLeaves.visible = false;
+                if (windSand) windSand.visible = false;
                 if (gameAudioContext) {
                     if (grassGainNode) grassGainNode.gain.setTargetAtTime(0, gameAudioContext.currentTime, 0.05);
                     if (sandGainNode) sandGainNode.gain.setTargetAtTime(0, gameAudioContext.currentTime, 0.05);
@@ -14629,6 +14824,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             if (!gamePaused) {
                 updateWeather(delta);
                 updateClouds(delta, despawnDist);
+                updateWind(delta);
 
                 // Atualiza o mapa de oclusão e chuva de forma constante enquanto estiver chovendo
                 if (localRainIntensity > 0.05) {
@@ -14642,6 +14838,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             } else {
                 // Se pausado, silencia a chuva e esconde as partículas
                 if (rainParticles) rainParticles.visible = false;
+                if (windStreaks) windStreaks.visible = false;
+                if (windLeaves) windLeaves.visible = false;
+                if (windSand) windSand.visible = false;
                 if (rainGainNode) {
                     rainGainNode.gain.setTargetAtTime(0, gameAudioContext.currentTime, 0.05);
                 }
@@ -18320,6 +18519,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             });
 
             createRainSystem();
+            createWindSystem();
             initRainAudio();
 
             // Inicializa e toca os sons ambientais da ilha e da praia via Web Audio API
