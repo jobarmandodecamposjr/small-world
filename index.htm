@@ -9822,7 +9822,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 // Chance de mudar o clima
                 if (targetRainIntensity === 0) {
-                    const rainStartChance = getCalendarDate().seasonIndex === 0 ? 0.25 : 0.125;
+                    const playerPosition = playerBody?.position;
+                    const longitudeOffset = playerPosition
+                        ? (playerPosition.x / worldSize) * 2 * Math.PI
+                        : 0;
+                    const theta = ((world.time / dayDuration) * 2 * Math.PI) - longitudeOffset;
+                    const latitudeTilt = playerPosition
+                        ? Math.sin((playerPosition.z / worldSize) * 2 * Math.PI) * (Math.PI / 3.5)
+                        : 0;
+                    const sunAltitude = Math.cos(theta) * Math.cos(latitudeTilt);
+                    const timeOfDayMultiplier = sunAltitude < 0 ? 2 : sunAltitude < 0.25 ? 1.5 : 0.5;
+                    const seasonalRainChance = getCalendarDate().seasonIndex === 0 ? 0.25 : 0.125;
+                    const rainStartChance = seasonalRainChance * timeOfDayMultiplier;
                     if (Math.random() < rainStartChance) {
                         // Inicia chuva localizada
                         startRainCycle();
