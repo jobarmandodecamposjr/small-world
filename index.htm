@@ -2498,6 +2498,7 @@
             'Época das Flores (Primavera)'
         ];
         let calendarSeasonElement;
+        let autumnVegetationBlend = 0;
 
         function getDaysBeforeYear(year) {
             const completedYears = year - 1;
@@ -9671,6 +9672,25 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const isWinter = date.seasonIndex === 2;
             snowfallIntensity = isWinter && rainDropsStarted ? rainIntensity : 0;
 
+            const autumnTarget = date.seasonIndex === 1 ? 1 : 0;
+            autumnVegetationBlend += (autumnTarget - autumnVegetationBlend) *
+                Math.min(1, delta * 0.8);
+
+            const autumnOrange = new THREE.Color(0xd97832);
+            const autumnLeaves = new THREE.Color(0xe07a32);
+            const normalVegetation = new THREE.Color(0xffffff);
+            const lerpVegetation = (material, autumnColor) => {
+                if (!material) return;
+                material.color.lerpColors(normalVegetation, autumnColor, autumnVegetationBlend);
+                material.needsUpdate = true;
+            };
+
+            lerpVegetation(capimSharedMaterial, autumnOrange);
+            lerpVegetation(grassBedMaterialMesh, autumnOrange);
+            lerpVegetation(treeLeavesMaterialMesh, autumnLeaves);
+            lerpVegetation(coconutLeavesMaterialMesh, autumnLeaves);
+            lerpVegetation(treeSaplingMaterialMesh, autumnLeaves);
+
             if (!isWinter) {
                 snowCover = 0;
             } else if (snowfallIntensity > 0.03) {
@@ -9680,6 +9700,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
 
             const terrainShader = islandMeshes[0]?.mesh?.material?.userData?.shader;
+            if (terrainShader?.uniforms?.uAutumnVegetation) {
+                terrainShader.uniforms.uAutumnVegetation.value = autumnVegetationBlend;
+            }
             if (terrainShader?.uniforms?.uSnowCover) {
                 terrainShader.uniforms.uSnowCover.value = Math.max(
                     snowCover,
@@ -12741,6 +12764,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         shader.uniforms.uWorldSize = { value: worldSize };
                                         shader.uniforms.uUseTextures = { value: useTextures ? 1.0 : 0.0 };
                                         shader.uniforms.uSnowCover = { value: snowCover };
+                                        shader.uniforms.uAutumnVegetation = { value: autumnVegetationBlend };
                                         islandMeshMaterial.userData.shader = shader;
 
                                         shader.vertexShader = `
@@ -12772,6 +12796,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                             uniform float uWorldSize;
                                             uniform float uUseTextures;
                                             uniform float uSnowCover;
+                                            uniform float uAutumnVegetation;
                                             varying vec3 vWorldPosition;
                                             varying vec3 vWorldNormal;
                                             ${shader.fragmentShader}
@@ -12831,8 +12856,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                 stoneBlend = max(stoneBlend, deepStoneBlend);
 
                                                 vec3 seabedSandMix = mix(seabedColor, sandColor, seabedToSandBlend);
-                                                // Tintamos a textura de terra da capim para verde
-                                                vec3 capimTinted = capimColor * vec3(0.7, 1.0, 0.4);
+                                                // Tintamos a grama para verde normalmente e alaranjada no outono
+                                                vec3 greenCapimTinted = capimColor * vec3(0.7, 1.0, 0.4);
+                                                vec3 autumnCapimTinted = capimColor * vec3(1.18, 0.58, 0.18);
+                                                vec3 capimTinted = mix(greenCapimTinted, autumnCapimTinted, uAutumnVegetation);
                                                 vec3 capimStoneMix = mix(capimTinted, stoneColor, stoneBlend);
                                                 vec3 terrainMix = mix(seabedSandMix, capimStoneMix, sandToCapimBlend);
 
