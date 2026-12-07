@@ -2482,6 +2482,7 @@
         const sunHorizonColor = new THREE.Color(0xff4a24);
         const currentSunColor = new THREE.Color(0xffffff);
         const dayDuration = 300; // 5 minutos = 300 segundos
+        const winterFlowerDecayDuration = 10;
         let hourHandElement, minuteHandElement;
         let calendarDateElement;
         let lastCalendarDateText = '';
@@ -11060,17 +11061,51 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
+        function removePlacedFlowerAtIndex(index) {
+            const body = placedConstructionBodies[index];
+            const mesh = placedConstructionMeshes[index];
+            if (body?.world) world.removeBody(body);
+            if (mesh) {
+                scene.remove(mesh);
+                mesh.traverse(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                        else child.material.dispose();
+                    }
+                });
+            }
+            placedConstructionBodies.splice(index, 1);
+            placedConstructionMeshes.splice(index, 1);
+            raycastTargetsNeedUpdate = true;
+        }
+
         function ensureMinimumFlowers() {
             if (!world || !Array.isArray(placedConstructionBodies)) return;
 
             const seasonIndex = getCalendarDate().seasonIndex;
             const isWinter = seasonIndex === 2;
-            placedConstructionBodies.forEach((body, index) => {
-                if (body.userData?.isFlower && placedConstructionMeshes[index]) {
-                    placedConstructionMeshes[index].visible = !isWinter;
+            if (isWinter) {
+                for (let i = placedConstructionBodies.length - 1; i >= 0; i--) {
+                    const body = placedConstructionBodies[i];
+                    if (!body.userData?.isFlower) continue;
+
+                    if (!Number.isFinite(body.userData.winterDecayAt)) {
+                        body.userData.winterDecayAt = world.time + winterFlowerDecayDuration;
+                    }
+                    const decayAt = body.userData.winterDecayAt;
+                    const mesh = placedConstructionMeshes[i];
+                    if (mesh) mesh.visible = world.time < decayAt;
+                    if (world.time >= decayAt) removePlacedFlowerAtIndex(i);
                 }
+                return;
+            }
+
+            placedConstructionBodies.forEach((body, index) => {
+                if (!body.userData?.isFlower) return;
+                body.userData.winterDecayAt = null;
+                if (placedConstructionMeshes[index]) placedConstructionMeshes[index].visible = true;
             });
-            if (isWinter) return;
 
             const springMinimum = seasonIndex === 3 ? 400 : 30;
             let flowerCount = placedConstructionBodies.filter(body => body.userData?.isFlower).length;
@@ -11079,23 +11114,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const body = placedConstructionBodies[i];
                     if (!body.userData?.isFlower) continue;
 
-                    const mesh = placedConstructionMeshes[i];
-                    if (body.world) world.removeBody(body);
-                    if (mesh) {
-                        scene.remove(mesh);
-                        mesh.traverse(child => {
-                            if (child.geometry) child.geometry.dispose();
-                            if (child.material) {
-                                if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
-                                else child.material.dispose();
-                            }
-                        });
-                    }
-                    placedConstructionBodies.splice(i, 1);
-                    placedConstructionMeshes.splice(i, 1);
+                    removePlacedFlowerAtIndex(i);
                     flowerCount--;
                 }
-                raycastTargetsNeedUpdate = true;
             }
 
             while (flowerCount < springMinimum) {
@@ -11183,8 +11204,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 blockBody.userData.flowerStyleIndex = flowerStyleIndex;
                 blockBody.userData.flowerColorIndex = flowerColorIndex;
                 blockBody.userData.flowerHeight = flowerHeight;
+                blockBody.userData.winterDecayAt = getCalendarDate().seasonIndex === 2
+                    ? (Number.isFinite(extraData?.winterDecayAt)
+                        ? extraData.winterDecayAt
+                        : world.time + winterFlowerDecayDuration)
+                    : null;
                 mesh = createFlowerVisual(flowerStyleIndex, flowerColorIndex, flowerHeight);
-                mesh.visible = getCalendarDate().seasonIndex !== 2;
+                mesh.visible = blockBody.userData.winterDecayAt === null ||
+                    world.time < blockBody.userData.winterDecayAt;
                 initialMass = 0;
                 durability = 0.2;
             } else if (type === riceItemName || type === beansItemName) {
@@ -20092,7 +20119,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         isFlower: ud.isFlower || false,
                         flowerStyleIndex: ud.flowerStyleIndex ?? null,
                         flowerColorIndex: ud.flowerColorIndex ?? null,
-                        flowerHeight: ud.flowerHeight ?? null
+                        flowerHeight: ud.flowerHeight ?? null,
+                        winterDecayAt: ud.winterDecayAt ?? null
                     }
                 };
             });
