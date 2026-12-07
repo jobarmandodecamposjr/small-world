@@ -4100,6 +4100,15 @@
             if (holeMaterial) holeMaterial.map = useTextures ? (texturesRegistry.hole || null) : null;
             if (stoneHoleMaterial) stoneHoleMaterial.map = useTextures ? (texturesRegistry.stone || null) : null;
 
+            collectibleBoxes.forEach(({ body, mesh }) => {
+                if (body.userData?.type !== ironOreItemName || !mesh.material) return;
+                mesh.material.map = useTextures
+                    ? (texturesRegistry.stone || texturesRegistry.stoneBlock || null)
+                    : null;
+                mesh.material.color.setHex(0x9b6045);
+                mesh.material.needsUpdate = true;
+            });
+
             // Notify materials of changes
             [cubeMaterialMesh, basketMaterialMesh, cobMaterialMesh, floorMaterialMesh, woodenPlankMaterialMesh,
              stoneMaterialMesh, stoneBlockMaterialMesh, woodenBlockMaterialMesh, stoneFloorMaterialMesh, grassBedMaterialMesh, fabricMaterialMesh,
@@ -12684,6 +12693,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         texture.wrapS = THREE.RepeatWrapping;
                                         texture.wrapT = THREE.RepeatWrapping;
                                     });
+                                    applyTextureSettings();
                                     islandMeshMaterial.map = groundTexture;
                                     islandMeshMaterial.onBeforeCompile = (shader) => {
                                         shader.uniforms.uSeabedTexture = { value: seabedTexture };
