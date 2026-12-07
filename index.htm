@@ -2513,6 +2513,7 @@
             return Array(calendarMonths.length).fill(3);
         }
 
+        // A data segue o ciclo global do centro da ilha, sem o deslocamento local do relógio.
         function getCalendarDate() {
             const elapsedDays = Math.floor(Math.max(0, world?.time || 0) / dayDuration);
             const daysPerYear = calendarMonths.length * 3;
