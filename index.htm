@@ -9747,8 +9747,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             temperatureUpdateTimer = 0;
 
             const seasonTemperatures = [72, 53, 23, 57];
-            const theta = (world.time / dayDuration) * 2 * Math.PI;
-            const sunAltitude = Math.cos(theta);
+            const longitudeOffset = (playerBody.position.x / worldSize) * 2 * Math.PI;
+            const theta = ((world.time / dayDuration) * 2 * Math.PI) - longitudeOffset;
+            const latitudeTilt = Math.sin((playerBody.position.z / worldSize) * 2 * Math.PI) * (Math.PI / 3.5);
+            const sunAltitude = Math.cos(theta) * Math.cos(latitudeTilt);
             let targetTemperature = seasonTemperatures[date.seasonIndex] +
                 Math.max(0, sunAltitude) * 18 -
                 (sunAltitude < 0 ? 8 : 0) -
@@ -9820,8 +9822,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 // Chance de mudar o clima
                 if (targetRainIntensity === 0) {
-                    const theta = (world.time / dayDuration) * 2 * Math.PI;
-                    const sunAltitude = Math.cos(theta);
+                    const playerPosition = playerBody?.position;
+                    const longitudeOffset = playerPosition
+                        ? (playerPosition.x / worldSize) * 2 * Math.PI
+                        : 0;
+                    const theta = ((world.time / dayDuration) * 2 * Math.PI) - longitudeOffset;
+                    const latitudeTilt = playerPosition
+                        ? Math.sin((playerPosition.z / worldSize) * 2 * Math.PI) * (Math.PI / 3.5)
+                        : 0;
+                    const sunAltitude = Math.cos(theta) * Math.cos(latitudeTilt);
                     const timeOfDayMultiplier = sunAltitude < 0 ? 2 : sunAltitude < 0.25 ? 1.5 : 0.5;
                     const seasonalRainChance = getCalendarDate().seasonIndex === 0 ? 0.25 : 0.125;
                     const rainStartChance = seasonalRainChance * timeOfDayMultiplier;
@@ -18695,14 +18704,18 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 ambientLight.color.setHex(0xffffff); // Cor branca padrão
             }
 
-            // --- Ciclo Dia/Noite baseado no centro fixo da ilha ---
-            const theta = (world.time / dayDuration) * 2 * Math.PI;
+            // --- Ciclo Dia/Noite Relativo ---
+            // O jogador pode caminhar para acelerar ou prolongar o dia/noite (longitude)
+            // O eixo X representa a longitude no mundo toroidal/esférico
+            const longitudeOffset = (playerBody.position.x / worldSize) * 2 * Math.PI;
+            const theta = ((world.time / dayDuration) * 2 * Math.PI) - longitudeOffset;
             // dayProgress normalizado entre 0 e 1 para cores e relógio
             const dayProgress = ((theta / (2 * Math.PI)) % 1 + 1) % 1;
 
             // Orbita do Sol e da Lua
             const orbitRadius = 500;
-            const latitudeTilt = 0;
+            // Latitude (Z) afeta a inclinação da órbita para simular o movimento esférico
+            const latitudeTilt = Math.sin((playerBody.position.z / worldSize) * 2 * Math.PI) * (Math.PI / 3.5);
 
             const sunX = orbitRadius * Math.sin(theta);
             const sunY = orbitRadius * Math.cos(theta) * Math.cos(latitudeTilt);
