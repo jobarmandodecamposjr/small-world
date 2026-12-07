@@ -11001,7 +11001,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         function ensureMinimumFlowers() {
             if (!world || !Array.isArray(placedConstructionBodies)) return;
 
-            const springMinimum = getCalendarDate().seasonIndex === 3 ? 100 : 30;
+            const springMinimum = getCalendarDate().seasonIndex === 3 ? 400 : 30;
             let flowerCount = placedConstructionBodies.filter(body => body.userData?.isFlower).length;
             while (flowerCount < springMinimum) {
                 let position = null;
@@ -17513,7 +17513,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     const isHoldingAxe = heldItemForHint && (heldItemForHint.name === axeItemName || heldItemForHint.name === ironAxeItemName);
 
                                     if (body.userData.isFlower) {
-                                        interactionHintText = "(Botão Esq.) Destruir / (E) Colher";
+                                        interactionHintText = "(Botão Esq.) Destruir";
                                         identified = true;
                                     } else if (body.userData.isCrop) {
                                         interactionHintText = body.userData.isMature ? "(Botão Esq.) Colher" : "Plantio crescendo";
