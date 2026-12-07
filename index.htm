@@ -1753,7 +1753,7 @@
         const beachAmbientUrl = "https://dl.dropbox.com/scl/fi/3qs6wkjtqu39aoidghorr/wind_beach_island_-4-1774031023927.mp3?rlkey=ml8fmu53qoyxpmbpavb9ftg0w&st=akxmu8qk&dl=1";
         const underwaterAmbientUrl = "https://dl.dropbox.com/scl/fi/01d0vevg72ih6q5a9g3ji/resonant-underwater.mp3?rlkey=k2bvw8nrfkqyfheco3twwtqy2&st=4uv9bygj&dl=1";
         const grassStepUrl = "https://dl.dropbox.com/scl/fi/jgj1y0e1xe18j5n9apfes/passos-na-grama.mp3?rlkey=l39ipbmtt37r1wpd14e7mxlck&st=ekcy7ysd&dl=1";
-        const sandStepUrl = "https://dl.dropbox.com/scl/fi/lzrkkil2qp5ua72l9u1hz/walking_on_the_sand_-3-1781042767660.mp3?rlkey=9o2uetbuwu4tcvxmbsputmkts&st=es337xoe&dl=1";
+        const sandStepUrl = grassStepUrl;
         const diggingUrl = "https://dl.dropbox.com/scl/fi/xtor1zj17v4vycgkkaybf/cavando-terra-e-areia.mp3?rlkey=n7as7ibw4wojnwdkya6e3mjcj&st=wpwg16d7&dl=1";
         const miningUrl = "https://dl.dropbox.com/scl/fi/6me6x5lkgop8m5lv6gmmy/minerando-pedra.mp3?rlkey=stz92ds8nhaau960i4u6cea8c&st=h3gy4llf&dl=1";
         const swimStepUrl = "https://dl.dropbox.com/scl/fi/vk9ebser1j3ryt6reuugj/Splashing_water_soun_-2-1781042635696.mp3?rlkey=hnrkkkolk9fkiat9sq0cfoiuh&st=ldc9eirs&dl=1";
@@ -15736,9 +15736,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 targetSwim = 0.5;
                             } else if (onGround) {
                                 if (dist < capimRadius) {
-                                    targetGrass = 0.5;
+                                    targetGrass = 0.6;
                                 } else {
-                                    targetSand = 0.5;
+                                    targetSand = 0.6;
                                 }
                             }
                         }
@@ -15762,7 +15762,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         campfireGainNode.gain.setTargetAtTime(targetCampfire, gameAudioContext.currentTime, 0.1);
 
                         const speedRatio = typeof currentMoveSpeed !== 'undefined' ? (currentMoveSpeed / walkSpeed) : 1.0;
-                        const playbackRate = Math.max(0.5, Math.min(2.5, speedRatio));
+                        const playbackRate = Math.max(0.5, Math.min(2.5, speedRatio * 1.1));
                         if (grassSourceNode) grassSourceNode.playbackRate.setTargetAtTime(playbackRate, gameAudioContext.currentTime, 0.1);
                         if (sandSourceNode) sandSourceNode.playbackRate.setTargetAtTime(playbackRate, gameAudioContext.currentTime, 0.1);
                         if (swimSourceNode) swimSourceNode.playbackRate.setTargetAtTime(playbackRate, gameAudioContext.currentTime, 0.1);
