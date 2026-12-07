@@ -8644,10 +8644,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             source.start(0);
         }
 
-        function playRandomWeatherSound(urls, volume) {
+        function playRandomWeatherSound(urls, volume, distance = 0) {
             if (!gameAudioContext || gameAudioContext.state !== 'running' || urls.length === 0) return;
             const randomUrl = urls[Math.floor(Math.random() * urls.length)];
-            playOneShot(audioBuffers[randomUrl], volume);
+            const distanceFactor = Math.max(0.05, 1 - distance / Math.max(renderDistance, 1) * 0.9);
+            playOneShot(audioBuffers[randomUrl], volume * distanceFactor);
         }
 
         function playAmbientBirdSound(isNestFleeSound = false) {
@@ -9116,15 +9117,19 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
-        function playThunderSound() {
-            playRandomWeatherSound(thunderSoundUrls, 0.7);
+        function playThunderSound(distance = null) {
+            const soundDistance = Number.isFinite(distance)
+                ? distance
+                : renderDistance * (0.55 + Math.random() * 0.4);
+            playRandomWeatherSound(thunderSoundUrls, 0.7, soundDistance);
         }
 
         function strikeLightning() {
             const strikeAngle = Math.random() * Math.PI * 2;
-            const strikeDistance = Math.random() < 0.1
+            const horizonDistance = Math.max(25, renderDistance * 0.95);
+            const strikeDistance = Math.random() < 0.05
                 ? 3 + Math.random() * 22
-                : 35 + Math.random() * Math.max(0, renderDistance * 0.95 - 35);
+                : 25 + (1 - Math.pow(Math.random(), 2.5)) * (horizonDistance - 25);
             const strikeX = playerBody.position.x + Math.cos(strikeAngle) * strikeDistance;
             const strikeZ = playerBody.position.z + Math.sin(strikeAngle) * strikeDistance;
             let groundY = playerBody.position.y - playerRadius;
@@ -9152,14 +9157,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             light.position.set(strikeX, groundY + 12, strikeZ);
             scene.add(bolt, light);
             lightningEffects.push({ bolt, light, remaining: 0.35 });
-            playRandomWeatherSound(lightningSoundUrls, 0.7);
-            playThunderSound();
 
             const distanceToPlayer = Math.hypot(
                 playerBody.position.x - strikeX,
                 playerBody.position.y - groundY,
                 playerBody.position.z - strikeZ
             );
+            playRandomWeatherSound(lightningSoundUrls, 0.7, distanceToPlayer);
+            playThunderSound(distanceToPlayer);
+
             const playerHeight = isCrouching ? crouchRadius : playerRadius;
             const isSheltered = !isPositionExposedToRain(
                 playerBody.position.x,
