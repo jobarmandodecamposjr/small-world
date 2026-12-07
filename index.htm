@@ -12666,6 +12666,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                 vec3 capimStoneMix = mix(capimTinted, stoneColor, stoneBlend);
                                                 vec3 terrainMix = mix(seabedSandMix, capimStoneMix, sandToCapimBlend);
 
+                                                float snowModificationMask = 0.0;
                                                 // NOVO: Aplica a textura inferior provisória se vColor.r < 1.0 ou vColor.g < 1.0 (sinalizado por modificação)
                                                 #ifdef USE_COLOR
                                                     float dirtMod = clamp(1.0 - vColor.r, 0.0, 1.0);
@@ -12676,6 +12677,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                     float holeFactor = min(dirtMod, sandMod);
                                                     float pureDirtFactor = max(0.0, dirtMod - holeFactor);
                                                     float pureSandFactor = max(0.0, sandMod - holeFactor);
+                                                    snowModificationMask = clamp(
+                                                        max(max(pureDirtFactor, pureSandFactor), holeFactor),
+                                                        0.0,
+                                                        1.0
+                                                    );
 
                                                     // Textura de "buraco" (areia escura ou terra inferior)
                                                     vec3 holeColor = mix(sandColor * 0.8, inferiorColor, sandToCapimBlend);
@@ -12693,9 +12699,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                 terrainMix = mix(terrainMix, bedrockColor, bedrockBlend);
 
                                                 float snowTerrainMask = max(sandToCapimBlend, seabedToSandBlend) *
-                                                    (1.0 - stoneBlend) * (1.0 - bedrockBlend);
+                                                    (1.0 - stoneBlend) * (1.0 - bedrockBlend) *
+                                                    (1.0 - snowModificationMask);
                                                 float snowSurface = smoothstep(0.35, 0.85, vWorldNormal.y) *
                                                     smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y) *
+                                                    smoothstep(baseHeight - 0.1, baseHeight + 0.15, vWorldPosition.y) *
                                                     snowTerrainMask;
                                                 float snowBlend = clamp(uSnowCover * snowSurface, 0.0, 1.0);
                                                 terrainMix = mix(terrainMix, vec3(0.96, 0.98, 1.0), snowBlend);
@@ -14088,7 +14096,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                     const hasDurableTool = getToolMaxDurability(heldItemName) !== null;
                     targetDestroyTime = isCorrectTool && hasDurableTool
-                        ? (isIronTool ? 5 : 7.5)
+                        ? (isIronTool ? 5 : 3.75)
                         : baseDurability * (isCorrectTool
                             ? 1
                             : heldItemName === branchItemName && (materialType === 'stone' || materialType === 'earth')
