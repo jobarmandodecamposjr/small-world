@@ -9503,7 +9503,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             snowfallIntensity = isWinter && rainDropsStarted ? rainIntensity : 0;
 
             if (snowfallIntensity > 0.03) {
-                snowCover = Math.min(1, snowCover + delta * snowfallIntensity * 0.004);
+                snowCover = Math.min(1, snowCover + delta * snowfallIntensity * 0.03);
             } else {
                 const meltRates = [0.0014, 0.0007, 0.00004, 0.0009];
                 snowCover = Math.max(0, snowCover - delta * meltRates[date.seasonIndex]);
@@ -9511,7 +9511,10 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             const terrainShader = islandMeshes[0]?.mesh?.material?.userData?.shader;
             if (terrainShader?.uniforms?.uSnowCover) {
-                terrainShader.uniforms.uSnowCover.value = snowCover;
+                terrainShader.uniforms.uSnowCover.value = Math.max(
+                    snowCover,
+                    snowfallIntensity * 0.35
+                );
             }
 
             updateSnow(delta);
@@ -12694,7 +12697,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                     smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y) *
                                                     snowTerrainMask;
                                                 float snowBlend = clamp(uSnowCover * snowSurface, 0.0, 1.0);
-                                                terrainMix = mix(terrainMix, vec3(0.82, 0.9, 1.0), snowBlend);
+                                                terrainMix = mix(terrainMix, vec3(0.96, 0.98, 1.0), snowBlend);
 
                                                 diffuseColor.rgb = terrainMix;
                                             `
