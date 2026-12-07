@@ -1818,6 +1818,8 @@
         let rainPuddleGeometry = null;
         let rainPuddleSpawnTimer = 0;
         let lightningTimer = 0;
+        let strongRainThunderTimer = null;
+        let strongRainThunderPlayed = false;
         let lightningEffects = [];
         let lastRainCameraPos = new THREE.Vector3();
         let lastOcclusionPos = new THREE.Vector3();
@@ -9082,6 +9084,23 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 rainIntensity = Math.max(targetRainIntensity, rainIntensity - 0.002 * 60 * delta);
             }
 
+            if (targetRainIntensity >= 0.75 && rainIntensity >= 0.75) {
+                if (!strongRainThunderPlayed) {
+                    if (strongRainThunderTimer === null) {
+                        strongRainThunderTimer = 1 + Math.random() * 5;
+                    }
+                    strongRainThunderTimer -= delta;
+                    if (strongRainThunderTimer <= 0) {
+                        playThunderSound();
+                        strongRainThunderTimer = null;
+                        strongRainThunderPlayed = true;
+                    }
+                }
+            } else if (targetRainIntensity < 0.75) {
+                strongRainThunderTimer = null;
+                strongRainThunderPlayed = false;
+            }
+
             updateBucketFilling(delta);
             updateRainPuddles(delta);
 
@@ -9133,7 +9152,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             scene.add(bolt, light);
             lightningEffects.push({ bolt, light, remaining: 0.35 });
             playRandomWeatherSound(lightningSoundUrls, 0.7);
-            playThunderSound();
 
             const distanceToPlayer = Math.hypot(
                 playerBody.position.x - strikeX,
@@ -9193,6 +9211,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function startRainCycle() {
             rainCloud.active = true;
+            strongRainThunderTimer = null;
+            strongRainThunderPlayed = false;
             playThunderSound();
 
             // Intensidade aleatória sorteada em 3 níveis: fraca, média ou forte
