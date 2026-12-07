@@ -1798,6 +1798,8 @@
         let rainPuddles = [];
         let rainPuddleGeometry = null;
         let rainPuddleSpawnTimer = 0;
+        let lightningTimer = 0;
+        let lightningEffects = [];
         let lastRainCameraPos = new THREE.Vector3();
         let lastOcclusionPos = new THREE.Vector3();
         let rainOcclusionHeightmap = new Float32Array(30 * 30);
@@ -9063,6 +9065,110 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
+        function playThunderSound() {
+            if (!gameAudioContext || gameAudioContext.state !== 'running') return;
+
+            const now = gameAudioContext.currentTime;
+            const noiseSource = gameAudioContext.createBufferSource();
+            const noiseFilter = gameAudioContext.createBiquadFilter();
+            const noiseGain = gameAudioContext.createGain();
+            noiseSource.buffer = getNoiseBuffer();
+            noiseSource.loop = true;
+            noiseFilter.type = 'lowpass';
+            noiseFilter.frequency.setValueAtTime(1200, now);
+            noiseFilter.frequency.exponentialRampToValueAtTime(140, now + 2.5);
+            noiseGain.gain.setValueAtTime(0.55, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 2.5);
+            noiseSource.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(gameAudioContext.destination);
+            noiseSource.start(now);
+            noiseSource.stop(now + 2.5);
+
+            const rumble = gameAudioContext.createOscillator();
+            const rumbleGain = gameAudioContext.createGain();
+            rumble.type = 'sine';
+            rumble.frequency.setValueAtTime(75, now);
+            rumble.frequency.exponentialRampToValueAtTime(32, now + 2.8);
+            rumbleGain.gain.setValueAtTime(0.3, now);
+            rumbleGain.gain.exponentialRampToValueAtTime(0.01, now + 2.8);
+            rumble.connect(rumbleGain);
+            rumbleGain.connect(gameAudioContext.destination);
+            rumble.start(now);
+            rumble.stop(now + 2.8);
+        }
+
+        function strikeLightning() {
+            const strikeAngle = Math.random() * Math.PI * 2;
+            const strikeDistance = Math.random() * 25;
+            const strikeX = playerBody.position.x + Math.cos(strikeAngle) * strikeDistance;
+            const strikeZ = playerBody.position.z + Math.sin(strikeAngle) * strikeDistance;
+            let groundY = playerBody.position.y - playerRadius;
+            if (typeof getActualHeight === 'function') {
+                const terrainY = getActualHeight(strikeX, strikeZ);
+                if (Number.isFinite(terrainY)) groundY = terrainY;
+            }
+
+            const points = [new THREE.Vector3(strikeX, groundY + 45, strikeZ)];
+            for (let i = 1; i < 7; i++) {
+                const progress = i / 7;
+                points.push(new THREE.Vector3(
+                    strikeX + (Math.random() - 0.5) * 8,
+                    groundY + 45 * (1 - progress),
+                    strikeZ + (Math.random() - 0.5) * 8
+                ));
+            }
+            points.push(new THREE.Vector3(strikeX, groundY, strikeZ));
+
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ color: 0xffffff });
+            const bolt = new THREE.Line(geometry, material);
+            const light = new THREE.PointLight(0xddeeff, 12, 90);
+            light.position.set(strikeX, groundY + 12, strikeZ);
+            scene.add(bolt, light);
+            lightningEffects.push({ bolt, light, remaining: 0.35 });
+            playThunderSound();
+
+            const distanceToPlayer = Math.hypot(
+                playerBody.position.x - strikeX,
+                playerBody.position.y - groundY,
+                playerBody.position.z - strikeZ
+            );
+            if (distanceToPlayer <= 5) {
+                playerHealth = Math.max(0, playerHealth - playerMaxHealth * 0.5);
+            }
+        }
+
+        function updateLightning(delta, canStrike) {
+            for (let i = lightningEffects.length - 1; i >= 0; i--) {
+                const effect = lightningEffects[i];
+                effect.remaining -= delta;
+                effect.light.intensity = 12 * Math.max(0, effect.remaining / 0.35);
+                if (effect.remaining <= 0) {
+                    scene.remove(effect.bolt, effect.light);
+                    effect.bolt.geometry.dispose();
+                    effect.bolt.material.dispose();
+                    lightningEffects.splice(i, 1);
+                }
+            }
+
+            if (!canStrike || !playerBody) return;
+            if (rainIntensity < 0.75) {
+                lightningTimer = 0;
+                return;
+            }
+
+            if (lightningTimer <= 0) {
+                lightningTimer = 10 + Math.random() * 20;
+                return;
+            }
+            lightningTimer -= delta;
+            if (lightningTimer <= 0) {
+                lightningTimer = 10 + Math.random() * 20;
+                if (Math.random() < 0.45) strikeLightning();
+            }
+        }
+
         function rebuildRainCloud(radius) {
             // Nuvem de chuva visual removida a pedido do usuário
         }
@@ -14464,6 +14570,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
                 lastRainCameraPos.copy(camera.position);
             }
+            updateLightning(delta, !gamePaused);
 
             // Atualiza volume dos sons ambientais da ilha e da praia
             if (islandGainNode && beachGainNode && underwaterGainNode) {
