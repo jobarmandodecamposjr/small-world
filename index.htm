@@ -1157,6 +1157,10 @@
             <i class="fas fa-sun" id="hudWeatherIcon"></i>
             <span id="hudWeatherText">Sol</span>
         </button>
+        <button id="hudDateToggle" class="parchment-btn py-2 px-4 items-center space-x-2" style="display: none;" title="Ferramenta de desenvolvedor">
+            <i class="fas fa-calendar-alt"></i>
+            <span>Alterar data</span>
+        </button>
         <button id="hudInspectorToggle" class="parchment-btn py-2 px-4 flex items-center space-x-2">
             <i class="fas fa-search"></i>
             <span id="hudInspectorText">Inspetor: OFF</span>
@@ -1165,6 +1169,31 @@
             <i class="fas fa-box-open"></i>
             <span>Todos Itens</span>
         </button>
+    </div>
+
+    <div id="dateEditorModal" class="parchment-window" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 24px; z-index: 11400; width: min(420px, calc(100vw - 32px));">
+        <form id="dateEditorForm" class="flex flex-col gap-4">
+            <h2 class="text-xl font-bold text-center">Alterar data do mundo</h2>
+            <div class="grid grid-cols-3 gap-3">
+                <label class="flex flex-col gap-1 text-sm font-bold">
+                    Dia
+                    <input id="dateEditorDay" type="number" min="1" max="31" required class="p-2 rounded border-2 border-[#8b5a2b] bg-[#fffdf7]">
+                </label>
+                <label class="flex flex-col gap-1 text-sm font-bold">
+                    Mês
+                    <select id="dateEditorMonth" required class="p-2 rounded border-2 border-[#8b5a2b] bg-[#fffdf7]"></select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm font-bold">
+                    Ano
+                    <input id="dateEditorYear" type="number" min="1" max="9999" required class="p-2 rounded border-2 border-[#8b5a2b] bg-[#fffdf7]">
+                </label>
+            </div>
+            <p id="dateEditorError" class="text-sm text-red-800 font-bold" role="alert"></p>
+            <div class="flex gap-3">
+                <button type="submit" class="parchment-btn flex-1 py-2">Aplicar</button>
+                <button type="button" id="dateEditorCancel" class="parchment-btn flex-1 py-2">Cancelar</button>
+            </div>
+        </form>
     </div>
 
     <div id="inspectorDisplay"></div>
@@ -2470,22 +2499,27 @@
         ];
         let calendarSeasonElement;
 
+        function getDaysBeforeYear(year) {
+            const completedYears = year - 1;
+            return completedYears * 365 +
+                Math.floor(completedYears / 4) -
+                Math.floor(completedYears / 100) +
+                Math.floor(completedYears / 400);
+        }
+
+        function getCalendarMonthLengths(year) {
+            const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+            return [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        }
+
         function getCalendarDate() {
             const elapsedDays = Math.floor(Math.max(0, world?.time || 0) / dayDuration);
-            const daysBeforeYear = year => {
-                const completedYears = year - 1;
-                return completedYears * 365 +
-                    Math.floor(completedYears / 4) -
-                    Math.floor(completedYears / 100) +
-                    Math.floor(completedYears / 400);
-            };
             let year = Math.floor(elapsedDays / 365.2425) + 1;
-            while (daysBeforeYear(year + 1) <= elapsedDays) year++;
-            while (daysBeforeYear(year) > elapsedDays) year--;
+            while (getDaysBeforeYear(year + 1) <= elapsedDays) year++;
+            while (getDaysBeforeYear(year) > elapsedDays) year--;
 
-            const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-            const monthLengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-            let dayOfYear = elapsedDays - daysBeforeYear(year);
+            const monthLengths = getCalendarMonthLengths(year);
+            let dayOfYear = elapsedDays - getDaysBeforeYear(year);
             let monthIndex = 0;
             while (dayOfYear >= monthLengths[monthIndex]) {
                 dayOfYear -= monthLengths[monthIndex];
@@ -2527,7 +2561,7 @@
         let isPrimaryToolDestroying = false;
         let isPrimaryToolGrabbing = false;
         let lowPerformance = false; // NOVO: Flag para modo de baixa performance
-        let useInspector = localStorage.getItem('useInspector') !== 'false'; // NOVO: Flag para o modo inspetor (padrão true)
+        let useInspector = localStorage.getItem('useInspector') === 'true'; // Ferramentas de desenvolvedor desativadas por padrão
         let lowFPSStart = null;
         let highFPSStart = null;
         let nextMeteorCheckTime = -1; // NOVO: Próximo horário de checagem do meteoro
@@ -14948,6 +14982,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const hudInspectorToggle = document.getElementById('hudInspectorToggle');
             const hudInspectorText = document.getElementById('hudInspectorText');
             const inspectorDisplay = document.getElementById('inspectorDisplay');
+            const hudDateToggle = document.getElementById('hudDateToggle');
+            const dateEditorModal = document.getElementById('dateEditorModal');
+            const dateEditorForm = document.getElementById('dateEditorForm');
+            const dateEditorDay = document.getElementById('dateEditorDay');
+            const dateEditorMonth = document.getElementById('dateEditorMonth');
+            const dateEditorYear = document.getElementById('dateEditorYear');
+            const dateEditorError = document.getElementById('dateEditorError');
 
             const toggleInspectorLogic = () => {
                 useInspector = !useInspector;
@@ -14960,6 +15001,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (inspectorToggle) inspectorToggle.value = useInspector.toString();
                 if (hudInspectorText) hudInspectorText.textContent = `Inspetor: ${useInspector ? "ON" : "OFF"}`;
                 if (inspectorDisplay) inspectorDisplay.style.display = 'none';
+                if (hudDateToggle) hudDateToggle.style.display = useInspector ? 'inline-flex' : 'none';
+                if (!useInspector && dateEditorModal) dateEditorModal.style.display = 'none';
             };
 
             if (inspectorToggle) {
@@ -14976,6 +15019,65 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 });
             }
             applyInspectorSettings();
+
+            if (dateEditorMonth) {
+                calendarMonths.forEach((month, index) => {
+                    const option = document.createElement('option');
+                    option.value = String(index);
+                    option.textContent = month;
+                    dateEditorMonth.appendChild(option);
+                });
+            }
+
+            if (hudDateToggle && dateEditorModal) {
+                hudDateToggle.addEventListener('click', event => {
+                    event.stopPropagation();
+                    if (!useInspector) return;
+
+                    const date = getCalendarDate();
+                    dateEditorDay.value = String(date.day);
+                    dateEditorMonth.value = String(date.monthIndex);
+                    dateEditorYear.value = String(date.year);
+                    dateEditorError.textContent = '';
+                    dateEditorModal.style.display = 'block';
+                });
+            }
+
+            if (dateEditorForm) {
+                dateEditorForm.addEventListener('submit', event => {
+                    event.preventDefault();
+                    if (!useInspector || !world) return;
+
+                    const day = dateEditorDay.valueAsNumber;
+                    const monthIndex = Number(dateEditorMonth.value);
+                    const year = dateEditorYear.valueAsNumber;
+                    const monthLengths = getCalendarMonthLengths(year);
+                    if (!Number.isInteger(year) || year < 1 || year > 9999 ||
+                        !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11 ||
+                        !Number.isInteger(day) || day < 1 || day > monthLengths[monthIndex]) {
+                        dateEditorError.textContent = 'Informe uma data válida para o mês e o ano selecionados.';
+                        return;
+                    }
+
+                    let daysBeforeMonth = 0;
+                    for (let month = 0; month < monthIndex; month++) {
+                        daysBeforeMonth += monthLengths[month];
+                    }
+                    const elapsedDays = getDaysBeforeYear(year) + daysBeforeMonth + day - 1;
+                    const timeOfDay = ((world.time % dayDuration) + dayDuration) % dayDuration;
+                    world.time = elapsedDays * dayDuration + timeOfDay;
+                    lastWeatherChange = world.time;
+                    lastCalendarDateText = '';
+                    dateEditorModal.style.display = 'none';
+                });
+            }
+
+            const dateEditorCancel = document.getElementById('dateEditorCancel');
+            if (dateEditorCancel && dateEditorModal) {
+                dateEditorCancel.addEventListener('click', () => {
+                    dateEditorModal.style.display = 'none';
+                });
+            }
 
             // Adiciona o listener para o novo botão de ícone do menu
             if (menuIconButton) {
