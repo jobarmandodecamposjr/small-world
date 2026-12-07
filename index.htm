@@ -11001,7 +11001,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         function ensureMinimumFlowers() {
             if (!world || !Array.isArray(placedConstructionBodies)) return;
 
-            const springMinimum = getCalendarDate().seasonIndex === 3 ? 400 : 30;
+            const seasonIndex = getCalendarDate().seasonIndex;
+            const isWinter = seasonIndex === 2;
+            placedConstructionBodies.forEach((body, index) => {
+                if (body.userData?.isFlower && placedConstructionMeshes[index]) {
+                    placedConstructionMeshes[index].visible = !isWinter;
+                }
+            });
+            if (isWinter) return;
+
+            const springMinimum = seasonIndex === 3 ? 400 : 30;
             let flowerCount = placedConstructionBodies.filter(body => body.userData?.isFlower).length;
             while (flowerCount < springMinimum) {
                 let position = null;
@@ -11089,6 +11098,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 blockBody.userData.flowerColorIndex = flowerColorIndex;
                 blockBody.userData.flowerHeight = flowerHeight;
                 mesh = createFlowerVisual(flowerStyleIndex, flowerColorIndex, flowerHeight);
+                mesh.visible = getCalendarDate().seasonIndex !== 2;
                 initialMass = 0;
                 durability = 0.2;
             } else if (type === riceItemName || type === beansItemName) {
