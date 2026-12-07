@@ -701,6 +701,21 @@
             z-index: 9800;
             display: none; /* Inicia oculto, aparece no startGame */
         }
+        #calendarDisplay {
+            position: fixed;
+            left: 50%;
+            bottom: 96px;
+            transform: translateX(-50%);
+            z-index: 9800;
+            display: none;
+            padding: 7px 16px;
+            font-size: 15px;
+            font-weight: bold;
+            text-align: center;
+            white-space: nowrap;
+            max-width: calc(100vw - 24px);
+            pointer-events: none;
+        }
         #clockFace {
             position: relative;
             width: 100%;
@@ -1268,6 +1283,7 @@
             <div id="minuteHand" class="hand"></div>
         </div>
     </div>
+    <div id="calendarDisplay" class="parchment-window" aria-live="polite"></div>
 
     <div id="notification"></div>
     <div id="acquisition-container"></div>
@@ -2421,6 +2437,13 @@
         const currentSunColor = new THREE.Color(0xffffff);
         const dayDuration = 300; // 5 minutos = 300 segundos
         let hourHandElement, minuteHandElement;
+        let calendarDateElement;
+        let lastCalendarDateText = '';
+        const calendarMonths = [
+            'Janeiro', 'Fevereiro', 'Março', 'Abril',
+            'Maio', 'Junho', 'Julho', 'Agosto',
+            'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+        ];
 
         // Referência ao elemento da mira
         let crosshairElement;
@@ -11657,6 +11680,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const clockFace = document.getElementById('clockFace');
             hourHandElement = document.getElementById('hourHand');
             minuteHandElement = document.getElementById('minuteHand');
+            calendarDateElement = document.getElementById('calendarDisplay');
             for (let i = 0; i < 12; i++) {
                 const mark = document.createElement('div');
                 mark.className = 'clock-mark';
@@ -17929,6 +17953,35 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 minuteHandElement.style.transform = `rotate(${minuteAngle}deg)`;
             }
 
+            if (calendarDateElement && world) {
+                const elapsedDays = Math.floor(Math.max(0, world.time) / dayDuration);
+                const daysBeforeYear = year => {
+                    const completedYears = year - 1;
+                    return completedYears * 365 +
+                        Math.floor(completedYears / 4) -
+                        Math.floor(completedYears / 100) +
+                        Math.floor(completedYears / 400);
+                };
+                let year = Math.floor(elapsedDays / 365.2425) + 1;
+                while (daysBeforeYear(year + 1) <= elapsedDays) year++;
+                while (daysBeforeYear(year) > elapsedDays) year--;
+
+                const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+                const monthLengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+                let dayOfYear = elapsedDays - daysBeforeYear(year);
+                let monthIndex = 0;
+                while (dayOfYear >= monthLengths[monthIndex]) {
+                    dayOfYear -= monthLengths[monthIndex];
+                    monthIndex++;
+                }
+
+                const dateText = `Dia ${dayOfYear + 1} • ${calendarMonths[monthIndex]} • Ano ${year}`;
+                if (dateText !== lastCalendarDateText) {
+                    calendarDateElement.textContent = dateText;
+                    lastCalendarDateText = dateText;
+                }
+            }
+
             // Lógica de física da água e mergulho
             if (isInWater && !isWaterJumping) {
                 const targetY = waterLevel; // Flutua pela metade (centro no nível da água)
@@ -18502,6 +18555,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             window.startGame = startGame;
             document.getElementById('startScreen').style.display = 'none'; // Oculta a tela inicial
             document.getElementById('clockContainer').style.display = 'block'; // Mostra o relógio
+            document.getElementById('calendarDisplay').style.display = 'block';
             document.getElementById('statBars').style.display = 'flex'; // Mostra as barras
             document.getElementById('crosshair').style.display = 'flex'; // Mostra a mira
             init(); // Inicializa os componentes do jogo
