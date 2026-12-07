@@ -6489,6 +6489,33 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             return removedCount;
         }
 
+        function removeFlowersNear(position, radius) {
+            let removedCount = 0;
+            for (let i = placedConstructionBodies.length - 1; i >= 0; i--) {
+                const body = placedConstructionBodies[i];
+                if (!body.userData?.isFlower || calculateWrappedDistance(position, body.position) >= radius) continue;
+
+                const mesh = placedConstructionMeshes[i];
+                if (body.world) world.removeBody(body);
+                if (mesh) {
+                    scene.remove(mesh);
+                    mesh.traverse(child => {
+                        if (child.geometry) child.geometry.dispose();
+                        if (child.material) {
+                            if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                            else child.material.dispose();
+                        }
+                    });
+                }
+                placedConstructionBodies.splice(i, 1);
+                placedConstructionMeshes.splice(i, 1);
+                removedCount++;
+            }
+
+            if (removedCount > 0) raycastTargetsNeedUpdate = true;
+            return removedCount;
+        }
+
         function getFirstValidIntersect(intersects) {
             if (!intersects || intersects.length === 0) return null;
             for (let i = 0; i < intersects.length; i++) {
@@ -16245,6 +16272,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                 const worldStep = worldSize / hfGridSize;
                                 const removalRadius = (mound.radius + 0.5) * worldStep;
                                 removeCapimNear(mound.position, removalRadius);
+                                removeFlowersNear(mound.position, removalRadius);
 
                                 // Gain 1 terra/sand or 10 stones for each stage of digging
                                 const distFromCenter = Math.sqrt(mound.position.x ** 2 + mound.position.z ** 2);
@@ -17535,7 +17563,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     const isHoldingAxe = heldItemForHint && (heldItemForHint.name === axeItemName || heldItemForHint.name === ironAxeItemName);
 
                                     if (body.userData.isFlower) {
-                                        interactionHintText = "(Botão Esq.) Destruir";
+                                        interactionHintText = "(Botão Esq.) Colher";
                                         identified = true;
                                     } else if (body.userData.isCrop) {
                                         interactionHintText = body.userData.isMature ? "(Botão Esq.) Colher" : "Plantio crescendo";
