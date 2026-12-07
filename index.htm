@@ -10017,6 +10017,27 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) > waterLevel + 0.5;
         }
 
+        function isTreePlantingItem(type) {
+            return [
+                treeSaplingItemName,
+                appleItemName,
+                appleSeedItemName,
+                pineSeedItemName,
+                coconutItemName,
+                coconutSeedItemName
+            ].includes(type);
+        }
+
+        function isTreePlantingPosition(x, z) {
+            const halfSize = worldSize / 2;
+            const worldX = x + visualOffsetX;
+            const worldZ = z + visualOffsetZ;
+            const wrappedX = ((worldX + halfSize) % worldSize + worldSize) % worldSize - halfSize;
+            const wrappedZ = ((worldZ + halfSize) % worldSize + worldSize) % worldSize - halfSize;
+            return Math.hypot(wrappedX, wrappedZ) <= beachRadius &&
+                getSurfaceHeight(worldX, worldZ) > waterLevel + 0.5;
+        }
+
         function ensureMinimumCrops() {
             for (const cropType of [riceItemName, beansItemName]) {
                 if (placedConstructionBodies.some(body => body.userData?.isCrop && body.userData.type === cropType)) continue;
@@ -13922,6 +13943,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     addNotification("Arroz e feijão só podem ser plantados na terra.");
                     return;
                 }
+                if (isTreePlantingItem(currentBlockType) &&
+                    !isTreePlantingPosition(ghostBlockMesh.position.x, ghostBlockMesh.position.z)) {
+                    addNotification("Árvores só podem ser plantadas na terra ou na areia.");
+                    return;
+                }
 
                 // The ghostBlockMesh must be visible to have a valid placement position.
                 // The color check is a fast-fail based on the visual feedback from animate().
@@ -16911,6 +16937,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             currentObj = currentObj.parent;
                         }
                         const isWater = intersectedObject.userData.isWater;
+                        const isIslandTerrain = islandMeshes.some(tile => tile.mesh === intersectedObject);
+                        if (isTreePlantingItem(currentBlockType) && !isIslandTerrain) {
+                            placementPosition.copy(intersects[i].point);
+                            targetHit = true;
+                            break;
+                        }
                         const isRaft = (currentBlockType === raftItemName);
                         const isBucket = currentBlockType === bucketItemName || currentBlockType === waterBucketItemName || currentBlockType === saltWaterBucketItemName;
                         const isCropSeed = currentBlockType === riceItemName || currentBlockType === beansItemName;
@@ -16943,6 +16975,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                     hitNormal = new THREE.Vector3(0, 1, 0); // Sempre para cima na água
                                 } else {
                                     hitNormal = intersects[i].face.normal.clone().transformDirection(intersectedObject.matrixWorld).normalize();
+                                }
+
+                                if (isTreePlantingItem(currentBlockType) &&
+                                    (hitNormal.y <= 0.7 ||
+                                        !isTreePlantingPosition(intersects[i].point.x, intersects[i].point.z))) {
+                                    placementPosition.copy(intersects[i].point);
+                                    targetHit = true;
+                                    break;
                                 }
 
                                 targetHit = true;
