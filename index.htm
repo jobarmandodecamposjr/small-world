@@ -8646,7 +8646,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 ...collectibleBoxes.map(entry => entry.body)
             ]);
             for (const body of bodies) {
-                if (body === ignoredBody || isBirdTreeBody(body)) continue;
+                if (body === ignoredBody ||
+                    (ignoredBody instanceof Set && ignoredBody.has(body)) ||
+                    isBirdTreeBody(body)) continue;
                 if (segmentIntersectsBirdBox(start, end, getBirdObjectBounds(body))) return true;
             }
             return false;
@@ -8677,6 +8679,34 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (!isBirdFlightSegmentBlocked(start, nextPosition, ignoredBody)) {
                     bird.mesh.position.copy(nextPosition);
                 }
+                return;
+            }
+
+            const trappedBodies = new Set(ignoredBody ? [ignoredBody] : []);
+            let highestBlockingSurface = start.y;
+            const bodies = new Set([
+                ...placedConstructionBodies,
+                ...collectibleBoxes.map(entry => entry.body)
+            ]);
+            for (const body of bodies) {
+                if (isBirdTreeBody(body)) continue;
+                const bounds = getBirdObjectBounds(body)?.expandByScalar(0.16);
+                if (!bounds?.containsPoint(start)) continue;
+                trappedBodies.add(body);
+                highestBlockingSurface = Math.max(highestBlockingSurface, bounds.max.y);
+            }
+
+            const climbDistance = Math.max(
+                speed * birdMaxVerticalSpeedRatio * lookAhead,
+                highestBlockingSurface - start.y + 0.25
+            );
+            const escapePosition = start.clone().add(
+                new THREE.Vector3(0, climbDistance, 0)
+            );
+            if (!isBirdFlightSegmentBlocked(start, escapePosition, trappedBodies)) {
+                bird.mesh.position.copy(escapePosition);
+                bird.velocity.set(0, speed * birdMaxVerticalSpeedRatio, 0);
+                bird.nextWanderAt = world.time + 0.5;
                 return;
             }
 
