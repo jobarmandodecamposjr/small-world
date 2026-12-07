@@ -8744,7 +8744,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     hasWaterAt(camera.position.x, camera.position.z);
                 const isAtSea = !isUnderwater &&
                     hasWaterAt(playerBody.position.x, playerBody.position.z);
-                const windVolume = isUnderwater ? 0 : windIntensity * (isAtSea ? 0.16 : 0.035);
+                const centerPosition = { x: 0, y: playerBody.position.y, z: 0 };
+                const distanceFromIslandCenter = calculateWrappedDistance(playerBody.position, centerPosition);
+                const shoreProximity = isAtSea
+                    ? 1
+                    : Math.max(0, Math.min(1,
+                        (distanceFromIslandCenter - capimRadius) / (beachRadius - capimRadius)
+                    ));
+                const windVolume = isUnderwater
+                    ? 0
+                    : windIntensity * (0.025 + shoreProximity * 0.135);
                 windGainNode.gain.setTargetAtTime(
                     gamePaused ? 0 : windVolume,
                     gameAudioContext.currentTime,
