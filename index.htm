@@ -8829,8 +8829,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
-        function isPositionExposedToRain(x, z, y) {
-            return !placedConstructionBodies.some(body => {
+        function isPositionExposedToRain(x, z, y, excludeTrees = false) {
+            const isCoveredByBody = body => {
+                if (excludeTrees && body.userData?.growthStage) return false;
                 const dimensions = body.userData?.dimensions;
                 if (!dimensions || body.position.y - dimensions.height / 2 <= y) return false;
 
@@ -8849,7 +8850,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                 return Math.abs(localPosition.x) <= dimensions.width / 2 &&
                     Math.abs(localPosition.z) <= dimensions.depth / 2;
-            });
+            };
+
+            if (placedConstructionBodies.some(isCoveredByBody)) return false;
+            if (excludeTrees && collectibleBoxes.some(({ body }) => isCoveredByBody(body))) return false;
+            return true;
         }
 
         function isBucketExposedToRain(bucketBody) {
@@ -9100,7 +9105,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function strikeLightning() {
             const strikeAngle = Math.random() * Math.PI * 2;
-            const strikeDistance = Math.random() * 25;
+            const strikeDistance = Math.random() < 0.1
+                ? 3 + Math.random() * 22
+                : 25 + Math.random() * 95;
             const strikeX = playerBody.position.x + Math.cos(strikeAngle) * strikeDistance;
             const strikeZ = playerBody.position.z + Math.sin(strikeAngle) * strikeDistance;
             let groundY = playerBody.position.y - playerRadius;
@@ -9134,7 +9141,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 playerBody.position.y - groundY,
                 playerBody.position.z - strikeZ
             );
-            if (distanceToPlayer <= 5) {
+            const playerHeight = isCrouching ? crouchRadius : playerRadius;
+            const isSheltered = !isPositionExposedToRain(
+                playerBody.position.x,
+                playerBody.position.z,
+                playerBody.position.y + playerHeight,
+                true
+            );
+            if (distanceToPlayer <= 5 && !isSheltered) {
                 playerHealth = Math.max(0, playerHealth - playerMaxHealth * 0.5);
             }
         }
@@ -9153,19 +9167,24 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
 
             if (!canStrike || !playerBody) return;
-            if (rainIntensity < 0.75) {
+            if (rainIntensity < 0.4) {
                 lightningTimer = 0;
                 return;
             }
 
             if (lightningTimer <= 0) {
-                lightningTimer = 10 + Math.random() * 20;
+                lightningTimer = rainIntensity >= 0.75
+                    ? 8 + Math.random() * 8
+                    : 10 + Math.random() * 10;
                 return;
             }
             lightningTimer -= delta;
             if (lightningTimer <= 0) {
-                lightningTimer = 10 + Math.random() * 20;
-                if (Math.random() < 0.45) strikeLightning();
+                const isHeavyRain = rainIntensity >= 0.75;
+                lightningTimer = isHeavyRain
+                    ? 8 + Math.random() * 8
+                    : 10 + Math.random() * 10;
+                if (Math.random() < (isHeavyRain ? 0.65 : 0.55)) strikeLightning();
             }
         }
 
