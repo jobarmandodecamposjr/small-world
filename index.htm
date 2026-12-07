@@ -5746,20 +5746,21 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Por enquanto, vamos reutilizar a lógica de 'createBox' para todos os itens dropados
             // Apenas o 'type' em userData será diferente.
             const itemSize = 0.5; // Itens dropados são menores que caixotes
-            const itemShape = new CANNON.Box(new CANNON.Vec3(itemSize / 2, itemSize / 2, itemSize / 2));
-            // TODO: Usar geometrias/materiais diferentes por tipo de item
             const isIronOre = item.name === ironOreItemName;
+            const itemShape = isIronOre
+                ? new CANNON.Box(new CANNON.Vec3(0.3, 0.15, 0.35))
+                : new CANNON.Box(new CANNON.Vec3(itemSize / 2, itemSize / 2, itemSize / 2));
             const itemGeometry = isIronOre
-                ? new THREE.DodecahedronGeometry(0.35, 0)
+                ? new THREE.DodecahedronGeometry(0.5, 0)
                 : new THREE.BoxGeometry(itemSize, itemSize, itemSize);
-            const itemMaterial = cubeMaterialMesh.clone(); // Clona para poder mudar a cor se quisermos
+            const itemMaterial = (isIronOre ? stoneMaterialMesh : cubeMaterialMesh).clone();
             if (isIronOre) {
-                itemMaterial.color.setHex(0x9b6b53);
-                if (itemMaterial.emissive) itemMaterial.emissive.setHex(0x241008);
+                itemMaterial.color.setHex(0x9b6045);
             }
 
             const itemBody = new CANNON.Body({
-                mass: 10, // Massa menor para itens
+                mass: isIronOre ? 0 : 10,
+                type: isIronOre ? CANNON.Body.STATIC : CANNON.Body.DYNAMIC,
                 shape: itemShape,
                 material: cubeMaterial,
                 linearDamping: 0.4,
@@ -5772,26 +5773,28 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     playSyntheticObjectImpactSound(impactVelocity);
                 }
             });
-            // Adiciona um pequeno impulso aleatório para espalhar os itens
-            itemBody.applyImpulse(
-                new CANNON.Vec3(
-                    (Math.random() - 0.5) * 5,
-                    Math.random() * 5,
-                    (Math.random() - 0.5) * 5
-                ),
-                new CANNON.Vec3(0,0,0) // Ponto de aplicação
-            );
+            if (!isIronOre) {
+                itemBody.applyImpulse(
+                    new CANNON.Vec3(
+                        (Math.random() - 0.5) * 5,
+                        Math.random() * 5,
+                        (Math.random() - 0.5) * 5
+                    ),
+                    new CANNON.Vec3(0, 0, 0)
+                );
+            }
 
             world.addBody(itemBody);
             itemBody.userData = {
                 isCollectible: true,
                 type: item.name,
                 quantity: item.quantity,
-                waterFillProgress: item.waterFillProgress
+                waterFillProgress: item.waterFillProgress,
+                ...(isIronOre ? { isMeteorIronOre: true, groundOffset: 0.15 } : {})
             };
 
             const mesh = new THREE.Mesh(itemGeometry, itemMaterial);
-            if (isIronOre) mesh.scale.set(1, 0.8, 1);
+            if (isIronOre) mesh.scale.set(0.6, 0.3, 0.7);
             mesh.userData.physicsBody = itemBody;
             scene.add(mesh);
             collectibleBoxes.push({ body: itemBody, mesh: mesh });
@@ -5816,12 +5819,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function createIronOre(position) {
             createDroppableItem(
-                new THREE.Vector3(position.x, position.y + 0.5, position.z),
+                new THREE.Vector3(position.x, position.y + 0.15, position.z),
                 { name: ironOreItemName, quantity: 1 }
             );
-
-            const oreEntry = collectibleBoxes[collectibleBoxes.length - 1];
-            oreEntry.body.userData.isMeteorIronOre = true;
         }
 
         function findMeteorLandingPosition() {
