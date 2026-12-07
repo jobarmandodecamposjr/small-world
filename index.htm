@@ -15502,7 +15502,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const raftInWater = currentRaftBody.position.y < waterLevel + 2.0 && hasWaterAt(currentRaftBody.position.x, currentRaftBody.position.z);
 
                 const speedMultiplier = raftInWater ? 1.0 : 0.0; // Bloqueia movimento na terra
-                const maxLinearSpeed = 75.0 * speedMultiplier;
+                const maxLinearSpeed = 65.0 * speedMultiplier;
                 const maxAngularSpeed = 2.5 * speedMultiplier;
 
                 let linearInput = 0;
