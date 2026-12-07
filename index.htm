@@ -9082,7 +9082,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             noiseFilter.type = 'lowpass';
             noiseFilter.frequency.setValueAtTime(1200, now);
             noiseFilter.frequency.exponentialRampToValueAtTime(140, now + 2.5);
-            noiseGain.gain.setValueAtTime(0.55, now);
+            noiseGain.gain.setValueAtTime(0.7, now);
             noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 2.5);
             noiseSource.connect(noiseFilter);
             noiseFilter.connect(noiseGain);
@@ -9095,7 +9095,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             rumble.type = 'sine';
             rumble.frequency.setValueAtTime(75, now);
             rumble.frequency.exponentialRampToValueAtTime(32, now + 2.8);
-            rumbleGain.gain.setValueAtTime(0.3, now);
+            rumbleGain.gain.setValueAtTime(0.4, now);
             rumbleGain.gain.exponentialRampToValueAtTime(0.01, now + 2.8);
             rumble.connect(rumbleGain);
             rumbleGain.connect(gameAudioContext.destination);
