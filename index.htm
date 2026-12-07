@@ -10992,35 +10992,69 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function ensureMinimumCrops() {
+            const isSummer = getCalendarDate().seasonIndex === 0;
+            const minimumPerCrop = isSummer ? 4 : 1;
             for (const cropType of [riceItemName, beansItemName]) {
-                if (placedConstructionBodies.some(body => body.userData?.isCrop && body.userData.type === cropType)) continue;
+                let cropBodies = placedConstructionBodies.filter(body =>
+                    body.userData?.isCrop && body.userData.type === cropType
+                );
 
-                let position = null;
-                for (let attempt = 0; attempt < 100; attempt++) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const radius = 8 + Math.random() * Math.max(1, capimRadius - 16);
-                    const x = Math.cos(angle) * radius;
-                    const z = Math.sin(angle) * radius;
-                    if (!isSoilPosition(x, z)) continue;
-                    if (placedConstructionBodies.some(body =>
-                        Math.hypot(body.position.x - x, body.position.z - z) < 2.5
-                    )) continue;
-                    if (mounds.some(mound => !mound.flattened &&
-                        Math.hypot(mound.position.x - x, mound.position.z - z) < (mound.radius || 0) * worldSize / hfGridSize
-                    )) continue;
-
-                    position = new THREE.Vector3(
-                        x,
-                        getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) + 0.45,
-                        z
-                    );
-                    break;
+                if (!isSummer) {
+                    while (cropBodies.length > minimumPerCrop) {
+                        const wildCrop = cropBodies.find(body => body.userData.isWildCrop);
+                        if (!wildCrop) break;
+                        const index = placedConstructionBodies.indexOf(wildCrop);
+                        const mesh = placedConstructionMeshes[index];
+                        if (wildCrop.world) world.removeBody(wildCrop);
+                        if (mesh) {
+                            scene.remove(mesh);
+                            mesh.traverse(child => {
+                                if (child.geometry) child.geometry.dispose();
+                                if (child.material) {
+                                    if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                                    else child.material.dispose();
+                                }
+                            });
+                        }
+                        placedConstructionBodies.splice(index, 1);
+                        placedConstructionMeshes.splice(index, 1);
+                        cropBodies = cropBodies.filter(body => body !== wildCrop);
+                        raycastTargetsNeedUpdate = true;
+                    }
                 }
 
-                if (position) {
-                    createPlaceableBlock(position, new THREE.Quaternion(), cropType, null, { plantedAt: world.time });
-                } else {
-                    console.error(`Não foi possível plantar automaticamente: ${cropType}`);
+                while (cropBodies.length < minimumPerCrop) {
+                    let position = null;
+                    for (let attempt = 0; attempt < 100; attempt++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 8 + Math.random() * Math.max(1, capimRadius - 16);
+                        const x = Math.cos(angle) * radius;
+                        const z = Math.sin(angle) * radius;
+                        if (!isSoilPosition(x, z)) continue;
+                        if (placedConstructionBodies.some(body =>
+                            Math.hypot(body.position.x - x, body.position.z - z) < 2.5
+                        )) continue;
+                        if (mounds.some(mound => !mound.flattened &&
+                            Math.hypot(mound.position.x - x, mound.position.z - z) < (mound.radius || 0) * worldSize / hfGridSize
+                        )) continue;
+
+                        position = new THREE.Vector3(
+                            x,
+                            getSurfaceHeight(x + visualOffsetX, z + visualOffsetZ) + 0.45,
+                            z
+                        );
+                        break;
+                    }
+
+                    if (!position) {
+                        console.error(`Não foi possível plantar automaticamente: ${cropType}`);
+                        break;
+                    }
+                    const body = createPlaceableBlock(position, new THREE.Quaternion(), cropType, null, {
+                        plantedAt: world.time,
+                        isWildCrop: true
+                    });
+                    cropBodies.push(body);
                 }
             }
         }
@@ -11877,6 +11911,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 growthStage: (type === 'muda_arvore' || type === appleSeedItemName || type === pineSeedItemName || type === coconutItemName || type === coconutSeedItemName) ? blockBody.userData.growthStage : null,
                 growthStartTime: (type === 'muda_arvore' || type === appleSeedItemName || type === pineSeedItemName || type === coconutItemName || type === coconutSeedItemName) ? world.time : null,
                 isCrop: blockBody.userData.isCrop || false,
+                isWildCrop: Boolean(extraData?.isWildCrop),
                 plantedAt: blockBody.userData.plantedAt ?? null,
                 isMature: blockBody.userData.isMature || false,
                 isFullyGrown: (initialStage === 'arvore_adulta'),
@@ -17065,11 +17100,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 raycastTargetsNeedUpdate = true;
             }
             if (frameCount % 60 === 0) {
+                const fruitRespawnTime = getCalendarDate().seasonIndex === 0 ? 15 : 30;
                 // NOVO: Respawn de maçãs nas macieiras adultas
                 appleTrees.forEach(body => {
                     if (body.userData.apples) {
                         body.userData.apples.forEach((appleData, index) => {
-                            if (appleData.picked && world.time - appleData.lastPickedTime > 30) {
+                            if (appleData.picked && world.time - appleData.lastPickedTime > fruitRespawnTime) {
                                 appleData.picked = false;
                                 const mesh = placedConstructionMeshes[placedConstructionBodies.indexOf(body)];
                                 if (mesh && mesh.children) {
@@ -17102,7 +17138,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 window.coconutTrees.forEach(body => {
                     if (body.userData.coconuts) {
                         body.userData.coconuts.forEach((cocoData, index) => {
-                            if (cocoData.picked && world.time - cocoData.lastPickedTime > 30) {
+                            if (cocoData.picked && world.time - cocoData.lastPickedTime > fruitRespawnTime) {
                                 cocoData.picked = false;
                                 const mesh = placedConstructionMeshes[placedConstructionBodies.indexOf(body)];
                                 if (mesh && mesh.children) {
@@ -20050,6 +20086,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         originalMass: ud.originalMass || 0,
                         plantedAt: ud.plantedAt ?? null,
                         isCrop: ud.isCrop || false,
+                        isWildCrop: ud.isWildCrop || false,
                         isMature: ud.isMature || false,
                         isFlower: ud.isFlower || false,
                         flowerStyleIndex: ud.flowerStyleIndex ?? null,
@@ -20353,6 +20390,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                             body.userData.plantedAt = extraData.plantedAt;
                         }
                         if (extraData.isMature !== undefined) body.userData.isMature = extraData.isMature;
+                        if (extraData.isWildCrop !== undefined) body.userData.isWildCrop = extraData.isWildCrop;
                     }
                 });
             }
