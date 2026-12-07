@@ -1818,8 +1818,9 @@
         let rainPuddleGeometry = null;
         let rainPuddleSpawnTimer = 0;
         let lightningTimer = 0;
-        let strongRainThunderTimer = null;
-        let strongRainThunderPlayed = false;
+        let rainStartDelayTimer = 0;
+        let preRainThunderTimer = null;
+        let rainDropsStarted = false;
         let lightningEffects = [];
         let lastRainCameraPos = new THREE.Vector3();
         let lastOcclusionPos = new THREE.Vector3();
@@ -8709,7 +8710,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Atualiza o volume e o filtro do áudio da chuva - varia de acordo com a intensidade
             if (rainGainNode && rainFilterNode) {
                 // Se o jogo estiver pausado, silencia a chuva
-                const targetGain = gamePaused ? 0 : (localRainIntensity * 0.35);
+                const targetGain = gamePaused || !rainDropsStarted ? 0 : (localRainIntensity * 0.35);
                 rainGainNode.gain.setTargetAtTime(targetGain, gameAudioContext.currentTime, 0.1);
 
                 // Frequência do filtro aumenta com a intensidade (chuva fraca é abafada/suave, chuva forte é aguda/forte)
@@ -8717,12 +8718,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 rainFilterNode.frequency.setTargetAtTime(targetFreq, gameAudioContext.currentTime, 0.1);
             }
 
-            if (localRainIntensity > 0.05) {
+            if (rainDropsStarted && localRainIntensity > 0.05) {
                 rainParticles.visible = true;
                 const totalParticles = 5000;
                 const visibleCount = Math.max(300, Math.floor(localRainIntensity * totalParticles));
                 rainParticles.geometry.setDrawRange(0, visibleCount);
-                rainParticles.material.opacity = 0.2 + (localRainIntensity * 0.6);
+                rainParticles.material.opacity = localRainIntensity * 0.8;
 
                 const positions = rainParticles.geometry.attributes.position.array;
                 const velocities = rainParticles.userData.velocities;
@@ -8900,7 +8901,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             collectibleBoxes.forEach(({ body }) => {
                 const userData = body.userData;
                 if (userData?.type !== bucketItemName || userData.hasWater ||
-                    rainIntensity <= 0.05 || !isBucketExposedToRain(body)) return;
+                    !rainDropsStarted || rainIntensity <= 0.05 || !isBucketExposedToRain(body)) return;
 
                 userData.waterFillProgress = Math.min(1, (userData.waterFillProgress || 0) + delta * rainIntensity / 8);
                 const waterMesh = userData.waterMesh;
@@ -9036,7 +9037,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 puddle.mesh.scale.set(puddle.radius * scale, puddle.radius * scale, 1);
             }
 
-            if (rainIntensity > 0.05) {
+            if (rainDropsStarted && rainIntensity > 0.05) {
                 rainPuddleSpawnTimer -= delta;
                 if (rainPuddleSpawnTimer <= 0) {
                     spawnRainPuddle();
@@ -9046,7 +9047,6 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function updateWeather(delta) {
-            const oldTargetRain = targetRainIntensity;
             // Tenta mudar o clima com duração variável
             if (world.time - lastWeatherChange > nextWeatherDuration) {
                 lastWeatherChange = world.time;
@@ -9061,11 +9061,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                         startRainCycle();
                     }
                 } else {
-                    // Se já estiver chovendo, só tem a chance de parar.
-                    // Removido a mudança de intensidade no meio do ciclo para atender pedido do usuário.
-                    if (Math.random() < 0.4) {
+                    if (Math.random() < 0.3) {
                         targetRainIntensity = 0;
                         rainCloud.active = false;
+                    } else {
+                        const currentMode = targetRainIntensity < 0.4 ? 0 : (targetRainIntensity < 0.75 ? 1 : 2);
+                        targetRainIntensity = getRandomRainIntensity(currentMode);
+                        rainCloud.targetIntensity = targetRainIntensity;
                     }
                 }
 
@@ -9077,28 +9079,26 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Se estiver chovendo, as nuvens esparsas são removidas e não devem ser spawnadas.
             targetCloudCount = targetRainIntensity === 0 ? randomBaseCloudCount : 0;
 
+            if (targetRainIntensity > 0 && !rainDropsStarted) {
+                rainStartDelayTimer -= delta;
+                if (targetRainIntensity >= 0.4 && preRainThunderTimer !== null) {
+                    preRainThunderTimer -= delta;
+                    if (preRainThunderTimer <= 0 && rainStartDelayTimer > 0) {
+                        playThunderSound();
+                        preRainThunderTimer = 3 + Math.random() * 4;
+                    }
+                }
+                if (rainStartDelayTimer <= 0) {
+                    rainDropsStarted = true;
+                    preRainThunderTimer = null;
+                }
+            }
+
             // Transição suave para a intensidade alvo
             if (rainIntensity < targetRainIntensity) {
                 rainIntensity = Math.min(targetRainIntensity, rainIntensity + 0.002 * 60 * delta);
             } else if (rainIntensity > targetRainIntensity) {
                 rainIntensity = Math.max(targetRainIntensity, rainIntensity - 0.002 * 60 * delta);
-            }
-
-            if (targetRainIntensity >= 0.75 && rainIntensity >= 0.75) {
-                if (!strongRainThunderPlayed) {
-                    if (strongRainThunderTimer === null) {
-                        strongRainThunderTimer = 1 + Math.random() * 5;
-                    }
-                    strongRainThunderTimer -= delta;
-                    if (strongRainThunderTimer <= 0) {
-                        playThunderSound();
-                        strongRainThunderTimer = null;
-                        strongRainThunderPlayed = true;
-                    }
-                }
-            } else if (targetRainIntensity < 0.75) {
-                strongRainThunderTimer = null;
-                strongRainThunderPlayed = false;
             }
 
             updateBucketFilling(delta);
@@ -9153,6 +9153,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             scene.add(bolt, light);
             lightningEffects.push({ bolt, light, remaining: 0.35 });
             playRandomWeatherSound(lightningSoundUrls, 0.7);
+            playThunderSound();
 
             const distanceToPlayer = Math.hypot(
                 playerBody.position.x - strikeX,
@@ -9184,7 +9185,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
             }
 
-            if (!canStrike || !playerBody) return;
+            if (!canStrike || !playerBody || !rainDropsStarted) return;
             if (rainIntensity < 0.4) {
                 lightningTimer = 0;
                 return;
@@ -9202,8 +9203,24 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 lightningTimer = isHeavyRain
                     ? 8 + Math.random() * 8
                     : 10 + Math.random() * 10;
-                if (Math.random() < (isHeavyRain ? 0.65 : 0.55)) strikeLightning();
+                const fadeOutFactor = targetRainIntensity === 0
+                    ? Math.min(1, rainIntensity / 0.75) * 0.35
+                    : targetRainIntensity < rainIntensity
+                        ? Math.min(1, targetRainIntensity / 0.75)
+                        : 1;
+                if (Math.random() < (isHeavyRain ? 0.65 : 0.55) * fadeOutFactor) strikeLightning();
             }
+        }
+
+        function getRandomRainIntensity(excludedMode = -1) {
+            let mode = Math.floor(Math.random() * 3);
+            if (mode === excludedMode) {
+                mode = (mode + 1 + Math.floor(Math.random() * 2)) % 3;
+            }
+
+            if (mode === 0) return 0.12 + Math.random() * 0.18;
+            if (mode === 1) return 0.40 + Math.random() * 0.25;
+            return 0.75 + Math.random() * 0.25;
         }
 
         function rebuildRainCloud(radius) {
@@ -9212,24 +9229,16 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function startRainCycle() {
             rainCloud.active = true;
-            strongRainThunderTimer = null;
-            strongRainThunderPlayed = false;
+            targetRainIntensity = getRandomRainIntensity();
+            rainCloud.targetIntensity = targetRainIntensity;
+            rainDropsStarted = false;
+            rainStartDelayTimer = targetRainIntensity >= 0.4
+                ? 12 + Math.random() * 8
+                : 4 + Math.random() * 4;
+            preRainThunderTimer = targetRainIntensity >= 0.4
+                ? 2 + Math.random() * 3
+                : null;
             playThunderSound();
-
-            // Intensidade aleatória sorteada em 3 níveis: fraca, média ou forte
-            const tierRoll = Math.random();
-            if (tierRoll < 0.35) {
-                // Chuva fraca
-                rainCloud.targetIntensity = 0.12 + Math.random() * 0.18; // 0.12 - 0.30
-            } else if (tierRoll < 0.70) {
-                // Chuva média
-                rainCloud.targetIntensity = 0.40 + Math.random() * 0.25; // 0.40 - 0.65
-            } else {
-                // Chuva forte
-                rainCloud.targetIntensity = 0.75 + Math.random() * 0.25; // 0.75 - 1.00
-            }
-
-            targetRainIntensity = rainCloud.targetIntensity;
 
             console.log("Iniciando ciclo de chuva global:", rainCloud);
         }
