@@ -1177,7 +1177,7 @@
             <div class="grid grid-cols-3 gap-3">
                 <label class="flex flex-col gap-1 text-sm font-bold">
                     Dia
-                    <input id="dateEditorDay" type="number" min="1" max="31" required class="p-2 rounded border-2 border-[#8b5a2b] bg-[#fffdf7]">
+                    <input id="dateEditorDay" type="number" min="1" max="3" required class="p-2 rounded border-2 border-[#8b5a2b] bg-[#fffdf7]">
                 </label>
                 <label class="flex flex-col gap-1 text-sm font-bold">
                     Mês
@@ -2506,34 +2506,22 @@
         const autumnLeavesTint = new THREE.Color(0xe07a32);
 
         function getDaysBeforeYear(year) {
-            const completedYears = year - 1;
-            return completedYears * 365 +
-                Math.floor(completedYears / 4) -
-                Math.floor(completedYears / 100) +
-                Math.floor(completedYears / 400);
+            return (year - 1) * calendarMonths.length * 3;
         }
 
-        function getCalendarMonthLengths(year) {
-            const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-            return [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        function getCalendarMonthLengths() {
+            return Array(calendarMonths.length).fill(3);
         }
 
         function getCalendarDate() {
             const elapsedDays = Math.floor(Math.max(0, world?.time || 0) / dayDuration);
-            let year = Math.floor(elapsedDays / 365.2425) + 1;
-            while (getDaysBeforeYear(year + 1) <= elapsedDays) year++;
-            while (getDaysBeforeYear(year) > elapsedDays) year--;
-
-            const monthLengths = getCalendarMonthLengths(year);
-            let dayOfYear = elapsedDays - getDaysBeforeYear(year);
-            let monthIndex = 0;
-            while (dayOfYear >= monthLengths[monthIndex]) {
-                dayOfYear -= monthLengths[monthIndex];
-                monthIndex++;
-            }
+            const daysPerYear = calendarMonths.length * 3;
+            const year = Math.floor(elapsedDays / daysPerYear) + 1;
+            const dayOfYear = elapsedDays % daysPerYear;
+            const monthIndex = Math.floor(dayOfYear / 3);
 
             return {
-                day: dayOfYear + 1,
+                day: (dayOfYear % 3) + 1,
                 monthIndex,
                 year,
                 seasonIndex: Math.floor(monthIndex / 3)
@@ -15527,7 +15515,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     const day = dateEditorDay.valueAsNumber;
                     const monthIndex = Number(dateEditorMonth.value);
                     const year = dateEditorYear.valueAsNumber;
-                    const monthLengths = getCalendarMonthLengths(year);
+                    const monthLengths = getCalendarMonthLengths();
                     if (!Number.isInteger(year) || year < 1 || year > 9999 ||
                         !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11 ||
                         !Number.isInteger(day) || day < 1 || day > monthLengths[monthIndex]) {
