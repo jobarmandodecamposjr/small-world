@@ -711,8 +711,7 @@
             font-size: 15px;
             font-weight: bold;
             text-align: center;
-            white-space: nowrap;
-            max-width: calc(100vw - 24px);
+            max-width: calc(100vw - 40px);
             pointer-events: none;
         }
         #clockFace {
@@ -909,6 +908,9 @@
         #hungerBarFill { background-color: #ff9800; }
         #thirstBarFill { background-color: #42a5f5; }
         #energyBarFill { background-color: #ffff00; }
+        #temperatureBarFill {
+            background: linear-gradient(90deg, #42a5f5 0%, #fff176 50%, #ef5350 100%);
+        }
         .bar-text {
             position: absolute;
             width: 100%;
@@ -1282,7 +1284,10 @@
             <div id="minuteHand" class="hand"></div>
         </div>
     </div>
-    <div id="calendarDisplay" class="parchment-window" aria-live="polite"></div>
+    <div id="calendarDisplay" class="parchment-window" aria-live="polite">
+        <span id="calendarDateText"></span>
+        <span id="calendarSeasonText" style="display: block; font-size: 11px; font-weight: normal;"></span>
+    </div>
 
     <div id="notification"></div>
     <div id="acquisition-container"></div>
@@ -1322,6 +1327,13 @@
             <div class="bar-container">
                 <div id="energyBarFill" class="bar-fill"></div>
                 <div class="bar-text">ENERGIA</div>
+            </div>
+        </div>
+        <div class="stat-row">
+            <i class="fas fa-temperature-low stat-icon" style="color: #64b5f6;"></i>
+            <div class="bar-container">
+                <div id="temperatureBarFill" class="bar-fill"></div>
+                <div id="temperatureBarText" class="bar-text">CONFORTO</div>
             </div>
         </div>
     </div>
@@ -1592,6 +1604,9 @@
         let playerHunger = 100, playerMaxHunger = 100;
         let playerThirst = 100, playerMaxThirst = 100;
         let playerEnergy = 100, playerMaxEnergy = 100;
+        let playerTemperature = 55;
+        let temperatureUpdateTimer = 0;
+        let temperatureBarFill, temperatureBarText;
         let hungerDecayRate = 0.05;
         let thirstDecayRate = 0.05;
         let energyDecayRate = 0.1;
@@ -1829,6 +1844,9 @@
         let localRainIntensity = 0; // Intensidade local (onde o jogador está)
         let targetRainIntensity = 0; // Intensidade alvo para transições suaves
         let rainParticles = null; // Sistema de partículas da chuva
+        let snowParticles = null;
+        let snowfallIntensity = 0;
+        let snowCover = 0;
         let rainPuddles = [];
         let rainPuddleGeometry = null;
         let rainPuddleSpawnTimer = 0;
@@ -2439,10 +2457,48 @@
         let calendarDateElement;
         let lastCalendarDateText = '';
         const calendarMonths = [
-            'Janeiro', 'Fevereiro', 'Março', 'Abril',
-            'Maio', 'Junho', 'Julho', 'Agosto',
-            'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+            'Mês do Sol Forte', 'Mês das Águas', 'Mês dos Frutos',
+            'Mês das Folhas Secas', 'Mês da Brisa Fria', 'Mês do Céu Limpo',
+            'Mês da Geada', 'Mês das Noites Longas', 'Mês da Terra Seca',
+            'Mês do Despertar', 'Mês das Flores', 'Mês do Plantio'
         ];
+        const calendarSeasons = [
+            'Época do Calor (Verão)',
+            'Época do Vento (Outono)',
+            'Época do Frio (Inverno)',
+            'Época das Flores (Primavera)'
+        ];
+        let calendarSeasonElement;
+
+        function getCalendarDate() {
+            const elapsedDays = Math.floor(Math.max(0, world?.time || 0) / dayDuration);
+            const daysBeforeYear = year => {
+                const completedYears = year - 1;
+                return completedYears * 365 +
+                    Math.floor(completedYears / 4) -
+                    Math.floor(completedYears / 100) +
+                    Math.floor(completedYears / 400);
+            };
+            let year = Math.floor(elapsedDays / 365.2425) + 1;
+            while (daysBeforeYear(year + 1) <= elapsedDays) year++;
+            while (daysBeforeYear(year) > elapsedDays) year--;
+
+            const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+            const monthLengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            let dayOfYear = elapsedDays - daysBeforeYear(year);
+            let monthIndex = 0;
+            while (dayOfYear >= monthLengths[monthIndex]) {
+                dayOfYear -= monthLengths[monthIndex];
+                monthIndex++;
+            }
+
+            return {
+                day: dayOfYear + 1,
+                monthIndex,
+                year,
+                seasonIndex: Math.floor(monthIndex / 3)
+            };
+        }
 
         // Referência ao elemento da mira
         let crosshairElement;
@@ -8631,6 +8687,86 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             rainParticles.visible = false;
         }
 
+        function createSnowSystem() {
+            const particleCount = 1800;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const velocities = new Float32Array(particleCount);
+            const phases = new Float32Array(particleCount);
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 70;
+                positions[i * 3 + 1] = Math.random() * 85;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 70;
+                velocities[i] = 0.5 + Math.random() * 1.1;
+                phases[i] = Math.random() * Math.PI * 2;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setDrawRange(0, 0);
+            geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 100);
+
+            snowParticles = new THREE.Points(
+                geometry,
+                new THREE.PointsMaterial({
+                    color: 0xeaf5ff,
+                    size: 1.15,
+                    transparent: true,
+                    opacity: 0.8,
+                    depthWrite: false
+                })
+            );
+            snowParticles.userData = { velocities, phases };
+            snowParticles.frustumCulled = false;
+            snowParticles.visible = false;
+            scene.add(snowParticles);
+        }
+
+        function updateSnow(delta) {
+            if (!snowParticles) return;
+            if (snowfallIntensity <= 0.03 || gamePaused || !playerBody) {
+                snowParticles.visible = false;
+                return;
+            }
+
+            const isUnderwater = camera.position.y < waterLevel &&
+                hasWaterAt(camera.position.x, camera.position.z);
+            if (isUnderwater) {
+                snowParticles.visible = false;
+                return;
+            }
+
+            snowParticles.visible = true;
+            const positions = snowParticles.geometry.attributes.position.array;
+            const { velocities, phases } = snowParticles.userData;
+            const particleCount = velocities.length;
+            snowParticles.geometry.setDrawRange(
+                0,
+                Math.floor(particleCount * (0.25 + snowfallIntensity * 0.75))
+            );
+            snowParticles.material.opacity = 0.45 + snowfallIntensity * 0.4;
+
+            for (let i = 0; i < particleCount; i++) {
+                const index = i * 3;
+                positions[index + 1] -= velocities[i] * (2 + snowfallIntensity * 4) * delta;
+                positions[index] += (Math.sin(world.time * 1.2 + phases[i]) * 0.5 + windIntensity * 1.5) * delta;
+                positions[index + 2] += Math.cos(world.time + phases[i]) * 0.25 * delta;
+
+                if (positions[index + 1] < -5) {
+                    positions[index] = (Math.random() - 0.5) * 70;
+                    positions[index + 1] = 65 + Math.random() * 25;
+                    positions[index + 2] = (Math.random() - 0.5) * 70;
+                }
+                if (positions[index] < -40) positions[index] += 80;
+                if (positions[index] > 40) positions[index] -= 80;
+                if (positions[index + 2] < -40) positions[index + 2] += 80;
+                if (positions[index + 2] > 40) positions[index + 2] -= 80;
+            }
+
+            snowParticles.geometry.attributes.position.needsUpdate = true;
+            snowParticles.position.copy(camera.position);
+        }
+
         function createWindParticle(yRange) {
             return {
                 x: (Math.random() - 0.5) * 80,
@@ -8956,12 +9092,20 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Atualiza o volume e o filtro do áudio da chuva - varia de acordo com a intensidade
             if (rainGainNode && rainFilterNode) {
                 // Se o jogo estiver pausado, silencia a chuva
-                const targetGain = gamePaused || !rainDropsStarted ? 0 : (localRainIntensity * 0.35);
+                const targetGain = gamePaused || !rainDropsStarted || snowfallIntensity > 0.03
+                    ? 0
+                    : (localRainIntensity * 0.35);
                 rainGainNode.gain.setTargetAtTime(targetGain, gameAudioContext.currentTime, 0.1);
 
                 // Frequência do filtro aumenta com a intensidade (chuva fraca é abafada/suave, chuva forte é aguda/forte)
                 const targetFreq = 300 + (localRainIntensity * 2200);
                 rainFilterNode.frequency.setTargetAtTime(targetFreq, gameAudioContext.currentTime, 0.1);
+            }
+
+            if (snowfallIntensity > 0.03) {
+                rainParticles.visible = false;
+                lastRainCameraPos.copy(camera.position);
+                return;
             }
 
             if (rainDropsStarted && localRainIntensity > 0.05) {
@@ -9146,7 +9290,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             collectibleBoxes.forEach(({ body }) => {
                 const userData = body.userData;
-                if (userData?.type !== bucketItemName || userData.hasWater ||
+                if (userData?.type !== bucketItemName || userData.hasWater || snowfallIntensity > 0.03 ||
                     !rainDropsStarted || rainIntensity <= 0.05 || !isBucketExposedToRain(body)) return;
 
                 userData.waterFillProgress = Math.min(1, (userData.waterFillProgress || 0) + delta * rainIntensity / 8);
@@ -9283,12 +9427,103 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 puddle.mesh.scale.set(puddle.radius * scale, puddle.radius * scale, 1);
             }
 
-            if (rainDropsStarted && rainIntensity > 0.05) {
+            if (rainDropsStarted && rainIntensity > 0.05 && snowfallIntensity <= 0.03) {
                 rainPuddleSpawnTimer -= delta;
                 if (rainPuddleSpawnTimer <= 0) {
                     spawnRainPuddle();
                     rainPuddleSpawnTimer = (0.45 + Math.random() * 0.55) / 27;
                 }
+            }
+        }
+
+        function updateSeasonalClimate(delta) {
+            const date = getCalendarDate();
+            const isWinter = date.seasonIndex === 2;
+            snowfallIntensity = isWinter && rainDropsStarted ? rainIntensity : 0;
+
+            if (snowfallIntensity > 0.03) {
+                snowCover = Math.min(1, snowCover + delta * snowfallIntensity * 0.004);
+            } else {
+                const meltRates = [0.0014, 0.0007, 0.00004, 0.0009];
+                snowCover = Math.max(0, snowCover - delta * meltRates[date.seasonIndex]);
+            }
+
+            const terrainShader = islandMeshes[0]?.mesh?.material?.userData?.shader;
+            if (terrainShader?.uniforms?.uSnowCover) {
+                terrainShader.uniforms.uSnowCover.value = snowCover;
+            }
+
+            updateSnow(delta);
+
+            if (!playerBody) return;
+            temperatureUpdateTimer += delta;
+            if (temperatureUpdateTimer < 0.5) return;
+            const temperatureDelta = temperatureUpdateTimer;
+            temperatureUpdateTimer = 0;
+
+            const seasonTemperatures = [72, 53, 23, 57];
+            const longitudeOffset = (playerBody.position.x / worldSize) * 2 * Math.PI;
+            const theta = ((world.time / dayDuration) * 2 * Math.PI) - longitudeOffset;
+            const latitudeTilt = Math.sin((playerBody.position.z / worldSize) * 2 * Math.PI) * (Math.PI / 3.5);
+            const sunAltitude = Math.cos(theta) * Math.cos(latitudeTilt);
+            let targetTemperature = seasonTemperatures[date.seasonIndex] +
+                Math.max(0, sunAltitude) * 18 -
+                (sunAltitude < 0 ? 8 : 0) -
+                windIntensity * 7;
+
+            const playerPosition = playerBody.position;
+            const playerHeight = isCrouching ? crouchRadius : playerRadius;
+            const isSheltered = playerPosition.y < 35 &&
+                !isPositionExposedToRain(
+                    playerPosition.x,
+                    playerPosition.z,
+                    playerPosition.y,
+                    true
+                );
+            const isNearFire = activeCampfires.some(fire =>
+                fire.userData?.isOn &&
+                [campfireItemName, stoneGrateCampfireItemName, torchItemName].includes(fire.userData.type) &&
+                calculateWrappedDistance(playerPosition, fire.position) <= 12
+            );
+            const isInWater = playerPosition.y - playerHeight < waterLevel &&
+                hasWaterAt(playerPosition.x, playerPosition.z);
+
+            if (isSheltered) targetTemperature += 8;
+            if (isNearFire) targetTemperature += 42;
+            if (!isSheltered && rainDropsStarted && rainIntensity > 0.05) {
+                targetTemperature -= snowfallIntensity > 0.03 ? 14 : 7;
+            }
+            if (isInWater) targetTemperature -= 25;
+
+            targetTemperature = Math.max(0, Math.min(100, targetTemperature));
+            playerTemperature += (targetTemperature - playerTemperature) * Math.min(1, temperatureDelta * 0.08);
+
+            if (!isSleeping && playerTemperature < 22) {
+                playerEnergy = Math.max(
+                    0,
+                    playerEnergy - temperatureDelta * (22 - playerTemperature) * 0.012
+                );
+            }
+            if (!isSleeping && playerTemperature < 8) {
+                playerHealth = Math.max(0, playerHealth - temperatureDelta * 0.25);
+            }
+            if (!isSleeping && playerTemperature > 92) {
+                playerThirst = Math.max(0, playerThirst - temperatureDelta * 0.02);
+            }
+
+            if (temperatureBarFill) {
+                temperatureBarFill.style.width = `${playerTemperature}%`;
+            }
+            if (temperatureBarText) {
+                temperatureBarText.textContent = playerTemperature < 10
+                    ? 'FRIO INTENSO'
+                    : playerTemperature < 25
+                        ? 'FRIO'
+                        : playerTemperature > 92
+                            ? 'CALOR INTENSO'
+                            : playerTemperature > 75
+                                ? 'CALOR'
+                                : 'CONFORTO';
             }
         }
 
@@ -9327,7 +9562,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             if (targetRainIntensity > 0 && !rainDropsStarted) {
                 rainStartDelayTimer -= delta;
-                if (targetRainIntensity >= 0.4 && preRainThunderTimer !== null) {
+                if (getCalendarDate().seasonIndex !== 2 &&
+                    targetRainIntensity >= 0.4 &&
+                    preRainThunderTimer !== null) {
                     preRainThunderTimer -= delta;
                     if (preRainThunderTimer <= 0 && rainStartDelayTimer > 0) {
                         playThunderSound();
@@ -9518,7 +9755,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 }
             }
 
-            if (!canStrike || !playerBody || !rainDropsStarted) return;
+            if (!canStrike || !playerBody || !rainDropsStarted || snowfallIntensity > 0.03) return;
             if (rainIntensity < 0.75) {
                 lightningTimer = 0;
                 return;
@@ -9563,13 +9800,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             rainCycleActive = true;
             rainCycleHadDrops = false;
             rainDropsStarted = false;
+            const isWinter = getCalendarDate().seasonIndex === 2;
             rainStartDelayTimer = targetRainIntensity >= 0.4
                 ? 12 + Math.random() * 8
                 : 4 + Math.random() * 4;
-            preRainThunderTimer = targetRainIntensity >= 0.4
+            preRainThunderTimer = !isWinter && targetRainIntensity >= 0.4
                 ? 2 + Math.random() * 3
                 : null;
-            playThunderSound();
+            if (!isWinter) playThunderSound();
 
             console.log("Iniciando ciclo de chuva global:", rainCloud);
         }
@@ -11679,7 +11917,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const clockFace = document.getElementById('clockFace');
             hourHandElement = document.getElementById('hourHand');
             minuteHandElement = document.getElementById('minuteHand');
-            calendarDateElement = document.getElementById('calendarDisplay');
+            calendarDateElement = document.getElementById('calendarDateText');
+            calendarSeasonElement = document.getElementById('calendarSeasonText');
             for (let i = 0; i < 12; i++) {
                 const mark = document.createElement('div');
                 mark.className = 'clock-mark';
@@ -12266,16 +12505,19 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                         shader.uniforms.uSeabedLevel = { value: seabedLevel };
                                         shader.uniforms.uWorldSize = { value: worldSize };
                                         shader.uniforms.uUseTextures = { value: useTextures ? 1.0 : 0.0 };
+                                        shader.uniforms.uSnowCover = { value: snowCover };
                                         islandMeshMaterial.userData.shader = shader;
 
                                         shader.vertexShader = `
                                             varying vec3 vWorldPosition;
+                                            varying vec3 vWorldNormal;
                                             ${shader.vertexShader}
                                         `.replace(
                                             `#include <worldpos_vertex>`,
                                             `
                                             #include <worldpos_vertex>
                                             vWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                                            vWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
                                             `
                                         );
 
@@ -12294,7 +12536,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                             uniform float uSeabedLevel;
                                             uniform float uWorldSize;
                                             uniform float uUseTextures;
+                                            uniform float uSnowCover;
                                             varying vec3 vWorldPosition;
+                                            varying vec3 vWorldNormal;
                                             ${shader.fragmentShader}
                                         `.replace(
                                             `#include <map_fragment>`,
@@ -12382,6 +12626,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                 float bedrockBlend = 1.0 - smoothstep(uBedrockLevel, uBedrockLevel + 0.05, vWorldPosition.y);
                                                 vec3 bedrockColor = vec3(0.05, 0.05, 0.08); // Quase preto
                                                 terrainMix = mix(terrainMix, bedrockColor, bedrockBlend);
+
+                                                float snowSurface = smoothstep(0.35, 0.85, vWorldNormal.y) *
+                                                    smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y);
+                                                float snowBlend = clamp(uSnowCover * snowSurface, 0.0, 1.0);
+                                                terrainMix = mix(terrainMix, vec3(0.82, 0.9, 1.0), snowBlend);
 
                                                 diffuseColor.rgb = terrainMix;
                                             `
@@ -12748,6 +12997,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             hungerWarning = document.getElementById('hungerWarning');
             faintedOverlay = document.getElementById('faintedOverlay');
             energyBarFill = document.getElementById('energyBarFill');
+            temperatureBarFill = document.getElementById('temperatureBarFill');
+            temperatureBarText = document.getElementById('temperatureBarText');
             sleepOverlay = document.getElementById('sleepOverlay');
             eyeTop = document.getElementById('eyeTop');
             eyeBottom = document.getElementById('eyeBottom');
@@ -14868,6 +15119,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             if (isFainted) {
                 if (windLeaves) windLeaves.visible = false;
                 if (windSand) windSand.visible = false;
+                if (snowParticles) snowParticles.visible = false;
                 if (gameAudioContext) {
                     if (grassGainNode) grassGainNode.gain.setTargetAtTime(0, gameAudioContext.currentTime, 0.05);
                     if (sandGainNode) sandGainNode.gain.setTargetAtTime(0, gameAudioContext.currentTime, 0.05);
@@ -14961,6 +15213,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             if (!gamePaused) {
                 updateWeather(delta);
+                updateSeasonalClimate(delta);
                 updateClouds(delta, despawnDist);
                 updateWind(delta);
                 updateRainbows(delta);
@@ -14977,6 +15230,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             } else {
                 // Se pausado, silencia a chuva e esconde as partículas
                 if (rainParticles) rainParticles.visible = false;
+                if (snowParticles) snowParticles.visible = false;
                 if (windLeaves) windLeaves.visible = false;
                 if (windSand) windSand.visible = false;
                 if (rainGainNode) {
@@ -17953,30 +18207,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
 
             if (calendarDateElement && world) {
-                const elapsedDays = Math.floor(Math.max(0, world.time) / dayDuration);
-                const daysBeforeYear = year => {
-                    const completedYears = year - 1;
-                    return completedYears * 365 +
-                        Math.floor(completedYears / 4) -
-                        Math.floor(completedYears / 100) +
-                        Math.floor(completedYears / 400);
-                };
-                let year = Math.floor(elapsedDays / 365.2425) + 1;
-                while (daysBeforeYear(year + 1) <= elapsedDays) year++;
-                while (daysBeforeYear(year) > elapsedDays) year--;
-
-                const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-                const monthLengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-                let dayOfYear = elapsedDays - daysBeforeYear(year);
-                let monthIndex = 0;
-                while (dayOfYear >= monthLengths[monthIndex]) {
-                    dayOfYear -= monthLengths[monthIndex];
-                    monthIndex++;
-                }
-
-                const dateText = `Dia ${dayOfYear + 1} • ${calendarMonths[monthIndex]} • Ano ${year}`;
+                const date = getCalendarDate();
+                const dateText = `Dia ${date.day} • ${calendarMonths[date.monthIndex]} • Ano ${date.year}`;
                 if (dateText !== lastCalendarDateText) {
                     calendarDateElement.textContent = dateText;
+                    if (calendarSeasonElement) {
+                        calendarSeasonElement.textContent = calendarSeasons[date.seasonIndex];
+                    }
                     lastCalendarDateText = dateText;
                 }
             }
@@ -18690,6 +18927,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             });
 
             createRainSystem();
+            createSnowSystem();
             createWindSystem();
             initRainAudio();
             initWindAudio();
@@ -19245,7 +19483,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                     hunger: playerHunger,
                     thirst: playerThirst,
                     energy: playerEnergy,
-                    breath: playerBreath
+                    breath: playerBreath,
+                    temperature: playerTemperature
                 },
                 inventory: {
                     beltItems: JSON.parse(JSON.stringify(beltItems)),
@@ -19254,7 +19493,8 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 },
                 worldState: {
                     time: world ? world.time : 0,
-                    targetRainIntensity: typeof targetRainIntensity !== 'undefined' ? targetRainIntensity : 0
+                    targetRainIntensity: typeof targetRainIntensity !== 'undefined' ? targetRainIntensity : 0,
+                    snowCover
                 },
                 placedConstructions: placedConstructionsData,
                 groundItems: groundItemsData,
@@ -19341,6 +19581,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             if (saveData.player.thirst !== undefined) playerThirst = saveData.player.thirst;
             if (saveData.player.energy !== undefined) playerEnergy = saveData.player.energy;
             if (saveData.player.breath !== undefined) playerBreath = saveData.player.breath;
+            if (Number.isFinite(saveData.player.temperature)) {
+                playerTemperature = Math.max(0, Math.min(100, saveData.player.temperature));
+            }
 
             // Restaura inventário
             if (saveData.inventory) {
@@ -19361,6 +19604,9 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             // Restaura mundo
             if (saveData.worldState) {
                 if (saveData.worldState.time !== undefined && world) world.time = saveData.worldState.time;
+                if (Number.isFinite(saveData.worldState.snowCover)) {
+                    snowCover = Math.max(0, Math.min(1, saveData.worldState.snowCover));
+                }
                 if (saveData.worldState.targetRainIntensity !== undefined && typeof targetRainIntensity !== 'undefined') {
                     targetRainIntensity = saveData.worldState.targetRainIntensity;
                 }
