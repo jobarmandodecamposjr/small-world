@@ -11012,6 +11012,30 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
             const springMinimum = seasonIndex === 3 ? 400 : 30;
             let flowerCount = placedConstructionBodies.filter(body => body.userData?.isFlower).length;
+            if (seasonIndex === 1 && flowerCount > 30) {
+                for (let i = placedConstructionBodies.length - 1; i >= 0 && flowerCount > 30; i--) {
+                    const body = placedConstructionBodies[i];
+                    if (!body.userData?.isFlower) continue;
+
+                    const mesh = placedConstructionMeshes[i];
+                    if (body.world) world.removeBody(body);
+                    if (mesh) {
+                        scene.remove(mesh);
+                        mesh.traverse(child => {
+                            if (child.geometry) child.geometry.dispose();
+                            if (child.material) {
+                                if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+                                else child.material.dispose();
+                            }
+                        });
+                    }
+                    placedConstructionBodies.splice(i, 1);
+                    placedConstructionMeshes.splice(i, 1);
+                    flowerCount--;
+                }
+                raycastTargetsNeedUpdate = true;
+            }
+
             while (flowerCount < springMinimum) {
                 let position = null;
                 let flowerHeight = 0.45 + Math.random() * 0.25;
