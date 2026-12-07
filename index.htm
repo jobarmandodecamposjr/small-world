@@ -8640,11 +8640,14 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const progress = particle.age / particle.lifetime;
             const angle = particle.phase + particle.spin * particle.age;
             const radius = particle.spiralRadius * progress;
+            const lateralX = -directionZ;
+            const lateralZ = directionX;
             return {
-                x: particle.x + directionX * windSpeed * particle.age * speedFactor + Math.cos(angle) * radius,
-                y: particle.y + Math.sin(angle * 0.7) * radius * 0.15,
-                z: particle.z + directionZ * windSpeed * particle.age * speedFactor + Math.sin(angle) * radius,
+                x: particle.x + directionX * windSpeed * particle.age * speedFactor + lateralX * Math.cos(angle) * radius,
+                y: particle.y + Math.sin(angle) * radius,
+                z: particle.z + directionZ * windSpeed * particle.age * speedFactor + lateralZ * Math.cos(angle) * radius,
                 angle,
+                radius,
                 fade: Math.min(1, (1 - progress) * 5)
             };
         }
@@ -8727,15 +8730,21 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 const offset = i * 6;
                 if (i < visibleStreaks && updateWindParticle(particle, delta, 36)) {
                     const position = getWindParticlePosition(particle, directionX, directionZ, windSpeed);
-                    const tangentX = directionX * windSpeed * 0.3 - Math.sin(position.angle) * particle.spiralRadius / particle.lifetime;
-                    const tangentZ = directionZ * windSpeed * 0.3 + Math.cos(position.angle) * particle.spiralRadius / particle.lifetime;
-                    const tangentLength = Math.hypot(tangentX, tangentZ) || 1;
+                    const radialSpeed = particle.spiralRadius / particle.lifetime;
+                    const radialOffsetSpeed = radialSpeed * Math.cos(position.angle) -
+                        position.radius * Math.sin(position.angle) * particle.spin;
+                    const verticalSpeed = radialSpeed * Math.sin(position.angle) +
+                        position.radius * Math.cos(position.angle) * particle.spin;
+                    const tangentX = directionX * windSpeed * 0.3 - directionZ * radialOffsetSpeed;
+                    const tangentY = verticalSpeed;
+                    const tangentZ = directionZ * windSpeed * 0.3 + directionX * radialOffsetSpeed;
+                    const tangentLength = Math.hypot(tangentX, tangentY, tangentZ) || 1;
                     const tailLength = streakLength * position.fade;
                     streakPositions[offset] = position.x;
                     streakPositions[offset + 1] = position.y;
                     streakPositions[offset + 2] = position.z;
                     streakPositions[offset + 3] = position.x - tangentX / tangentLength * tailLength;
-                    streakPositions[offset + 4] = position.y - 0.04 * position.fade;
+                    streakPositions[offset + 4] = position.y - tangentY / tangentLength * tailLength;
                     streakPositions[offset + 5] = position.z - tangentZ / tangentLength * tailLength;
                 } else {
                     streakPositions.fill(-100, offset, offset + 6);
