@@ -1790,6 +1790,25 @@
             "https://dl.dropbox.com/scl/fi/obfs31s9qjsags3i811vg/seagull_singing_-4-1774015276361.mp3?rlkey=h05fz3tycrcgsu77jsq6m8dpl&st=rwghp6xx&dl=1"
         ];
 
+        const lightningSoundUrls = [
+            "https://dl.dropbox.com/scl/fi/c4g3fsu055fq9ys8krm3k/raio-1.mp3?rlkey=l9uf37g1gu9a00ftow2xr4th8&st=52pk5nhb&dl=0",
+            "https://dl.dropbox.com/scl/fi/b1xcocjle0nz5aw92xz6s/raio-2.mp3?rlkey=3ow8bibo1mbxmtu37hfb1hv28&st=vq3deuty&dl=0",
+            "https://dl.dropbox.com/scl/fi/c2mfjtfon8p6kp1zq94tv/raio-3.mp3?rlkey=3mhg68sl4m267cw5d1rsitdp5&st=aiqq5wk7&dl=0",
+            "https://dl.dropbox.com/scl/fi/qnvig56zo6lxmkhr2zovm/raio-4.mp3?rlkey=v2q80l3c6lc261t4djjeqj45r&st=f44v3nrl&dl=0",
+            "https://dl.dropbox.com/scl/fi/7uebdqa193gg7rce9w359/raio-5.mp3?rlkey=4iq6lsv8xwkqb8equun53huiv&st=qy3lhovl&dl=0",
+            "https://dl.dropbox.com/scl/fi/lj73uqtzcr2jgg6dibbwl/raio-6.mp3?rlkey=julz2vpqcccn0yqojj28im6ni&st=iehox8bs&dl=0"
+        ];
+
+        const thunderSoundUrls = [
+            "https://dl.dropbox.com/scl/fi/uzt1x1g8i1uljseb11z46/trovao-1.mp3?rlkey=sr6y3akw5n753hwdhqqclsw48&st=s1zuelye&dl=0",
+            "https://dl.dropbox.com/scl/fi/vuhraf820zhvc8vcg3a1m/trovao-2.mp3?rlkey=4dsswkopzmn9zeyt76vlu4f3b&st=i8eehbjk&dl=0",
+            "https://dl.dropbox.com/scl/fi/cceqvt4gargiyqotjt50a/trovao-3.mp3?rlkey=yzygc3dk0sccynkkmbyl4t48u&st=nxc80rhm&dl=0",
+            "https://dl.dropbox.com/scl/fi/qcte9oad89kynxyuawya4/trovao-4.mp3?rlkey=f5vf5u1ie053pkegg08dy3una&st=fdvwfvne&dl=0",
+            "https://dl.dropbox.com/scl/fi/cwlykpccashri6n8g1c52/trovao-5.mp3?rlkey=pk6ad9a1nh8rtjepzlhv12v7z&st=irewq393&dl=0",
+            "https://dl.dropbox.com/scl/fi/pzlkw2jpfuwshsq83yzzv/trovao-6.mp3?rlkey=ziwlzzgo5wxooxub5lcafkpjc&st=96oh61y6&dl=0",
+            "https://dl.dropbox.com/scl/fi/va6d28klt3gmlnr51g23g/trovao-7.mp3?rlkey=dwary9b28p6jindbft8h0rqx6&st=ycvb0y2c&dl=0"
+        ];
+
         let clouds = []; // NOVO: Array para armazenar as nuvens
         let rainIntensity = 0; // Intensidade atual da chuva (0 a 1)
         let localRainIntensity = 0; // Intensidade local (onde o jogador está)
@@ -1912,6 +1931,8 @@
 
             birdSoundUrls.forEach((url, i) => addAsset(`Canto dos Pássaros ${i + 1}`, "Áudio", url));
             seagullSoundUrls.forEach((url, i) => addAsset(`Canto das Gaivotas ${i + 1}`, "Áudio", url));
+            lightningSoundUrls.forEach((url, i) => addAsset(`Som de Raio ${i + 1}`, "Áudio", url));
+            thunderSoundUrls.forEach((url, i) => addAsset(`Som de Trovão ${i + 1}`, "Áudio", url));
 
             // Texturas e Imagens 3D / UI
             addAsset("Textura do Caixote", "Textura", cubeTextureURL);
@@ -8620,6 +8641,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             source.start(0);
         }
 
+        function playRandomWeatherSound(urls, volume) {
+            if (!gameAudioContext || gameAudioContext.state !== 'running' || urls.length === 0) return;
+            const randomUrl = urls[Math.floor(Math.random() * urls.length)];
+            playOneShot(audioBuffers[randomUrl], volume);
+        }
+
         function playAmbientBirdSound(isNestFleeSound = false) {
             if (gamePaused || birds.length === 0 || !gameAudioContext) return;
 
@@ -9071,36 +9098,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
         }
 
         function playThunderSound() {
-            if (!gameAudioContext || gameAudioContext.state !== 'running') return;
-
-            const now = gameAudioContext.currentTime;
-            const noiseSource = gameAudioContext.createBufferSource();
-            const noiseFilter = gameAudioContext.createBiquadFilter();
-            const noiseGain = gameAudioContext.createGain();
-            noiseSource.buffer = getNoiseBuffer();
-            noiseSource.loop = true;
-            noiseFilter.type = 'lowpass';
-            noiseFilter.frequency.setValueAtTime(1200, now);
-            noiseFilter.frequency.exponentialRampToValueAtTime(140, now + 2.5);
-            noiseGain.gain.setValueAtTime(0.7, now);
-            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 2.5);
-            noiseSource.connect(noiseFilter);
-            noiseFilter.connect(noiseGain);
-            noiseGain.connect(gameAudioContext.destination);
-            noiseSource.start(now);
-            noiseSource.stop(now + 2.5);
-
-            const rumble = gameAudioContext.createOscillator();
-            const rumbleGain = gameAudioContext.createGain();
-            rumble.type = 'sine';
-            rumble.frequency.setValueAtTime(75, now);
-            rumble.frequency.exponentialRampToValueAtTime(32, now + 2.8);
-            rumbleGain.gain.setValueAtTime(0.4, now);
-            rumbleGain.gain.exponentialRampToValueAtTime(0.01, now + 2.8);
-            rumble.connect(rumbleGain);
-            rumbleGain.connect(gameAudioContext.destination);
-            rumble.start(now);
-            rumble.stop(now + 2.8);
+            playRandomWeatherSound(thunderSoundUrls, 0.7);
         }
 
         function strikeLightning() {
@@ -9134,6 +9132,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             light.position.set(strikeX, groundY + 12, strikeZ);
             scene.add(bolt, light);
             lightningEffects.push({ bolt, light, remaining: 0.35 });
+            playRandomWeatherSound(lightningSoundUrls, 0.7);
             playThunderSound();
 
             const distanceToPlayer = Math.hypot(
@@ -9194,6 +9193,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
         function startRainCycle() {
             rainCloud.active = true;
+            playThunderSound();
 
             // Intensidade aleatória sorteada em 3 níveis: fraca, média ou forte
             const tierRoll = Math.random();
