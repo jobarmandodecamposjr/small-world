@@ -14088,7 +14088,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
 
                     const hasDurableTool = getToolMaxDurability(heldItemName) !== null;
                     targetDestroyTime = isCorrectTool && hasDurableTool
-                        ? (isIronTool ? 5 : 15)
+                        ? (isIronTool ? 5 : 7.5)
                         : baseDurability * (isCorrectTool
                             ? 1
                             : heldItemName === branchItemName && (materialType === 'stone' || materialType === 'earth')
