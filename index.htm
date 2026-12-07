@@ -9502,11 +9502,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const isWinter = date.seasonIndex === 2;
             snowfallIntensity = isWinter && rainDropsStarted ? rainIntensity : 0;
 
-            if (snowfallIntensity > 0.03) {
+            if (!isWinter) {
+                snowCover = 0;
+            } else if (snowfallIntensity > 0.03) {
                 snowCover = Math.min(1, snowCover + delta * snowfallIntensity * 0.03);
             } else {
-                const meltRates = [0.0014, 0.0007, 0.00004, 0.0009];
-                snowCover = Math.max(0, snowCover - delta * meltRates[date.seasonIndex]);
+                snowCover = Math.max(0, snowCover - delta * 0.00004);
             }
 
             const terrainShader = islandMeshes[0]?.mesh?.material?.userData?.shader;
