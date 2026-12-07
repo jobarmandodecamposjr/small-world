@@ -12703,7 +12703,7 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                     (1.0 - snowModificationMask);
                                                 float snowSurface = smoothstep(0.35, 0.85, vWorldNormal.y) *
                                                     smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y) *
-                                                    smoothstep(baseHeight - 0.1, baseHeight + 0.15, vWorldPosition.y) *
+                                                    smoothstep(baseHeight - 0.25, baseHeight - 0.05, vWorldPosition.y) *
                                                     snowTerrainMask;
                                                 float snowBlend = clamp(uSnowCover * snowSurface, 0.0, 1.0);
                                                 terrainMix = mix(terrainMix, vec3(0.96, 0.98, 1.0), snowBlend);
