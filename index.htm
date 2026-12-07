@@ -18684,13 +18684,15 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             directionalLight.intensity = Math.max(0, sunAltitude * 0.8 + 0.2);
             moonLight.intensity = Math.max(0, moonAltitude * 0.3);
 
-            // NOVO: Atualiza o sistema de pássaros (frequência reduzida pela metade)
+            // Atualiza o sistema de pássaros
             if (!gamePaused) {
                 if (sunAltitude > 0 && rainIntensity <= 0.05) {
-                    // Sons ambientais de pássaros (10-30 segundos de intervalo)
+                    // Fora do inverno, os pássaros cantam com o dobro da frequência.
                     if (world.time > nextBirdSoundTime) {
                         playAmbientBirdSound();
-                        nextBirdSoundTime = world.time + 10 + Math.random() * 20;
+                        const birdSongInterval = 10 + Math.random() * 20;
+                        nextBirdSoundTime = world.time + birdSongInterval *
+                            (getCalendarDate().seasonIndex === 2 ? 1 : 0.5);
                     }
                     if (world.time > nextSeagullSoundTime) {
                         playAmbientSeagullSound();
