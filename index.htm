@@ -8690,6 +8690,28 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             }
         }
 
+        let precipitationParticleTexture = null;
+
+        function getPrecipitationParticleTexture() {
+            if (precipitationParticleTexture) return precipitationParticleTexture;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const context = canvas.getContext('2d');
+            const gradient = context.createRadialGradient(16, 16, 0, 16, 16, 15);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.78, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, 32, 32);
+
+            precipitationParticleTexture = new THREE.CanvasTexture(canvas);
+            precipitationParticleTexture.minFilter = THREE.LinearFilter;
+            precipitationParticleTexture.magFilter = THREE.LinearFilter;
+            return precipitationParticleTexture;
+        }
+
         function createRainSystem() {
             const particleCount = 5000;
             const geometry = new THREE.BufferGeometry();
@@ -8709,9 +8731,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
             const material = new THREE.PointsMaterial({
                 color: 0xaaaaaa,
                 size: 0.2,
+                map: getPrecipitationParticleTexture(),
                 transparent: true,
                 opacity: 0.5,
-                blending: THREE.AdditiveBlending
+                blending: THREE.AdditiveBlending,
+                alphaTest: 0.05,
+                depthWrite: false
             });
 
             rainParticles = new THREE.Points(geometry, material);
@@ -8744,10 +8769,12 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 geometry,
                 new THREE.PointsMaterial({
                     color: 0xeaf5ff,
-                    size: 1.15,
+                    size: 0.45,
+                    map: getPrecipitationParticleTexture(),
                     transparent: true,
                     opacity: 0.8,
-                    depthWrite: false
+                    depthWrite: false,
+                    alphaTest: 0.05
                 })
             );
             snowParticles.userData = { velocities, phases };
@@ -12661,8 +12688,11 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                                                 vec3 bedrockColor = vec3(0.05, 0.05, 0.08); // Quase preto
                                                 terrainMix = mix(terrainMix, bedrockColor, bedrockBlend);
 
+                                                float snowTerrainMask = max(sandToCapimBlend, seabedToSandBlend) *
+                                                    (1.0 - stoneBlend) * (1.0 - bedrockBlend);
                                                 float snowSurface = smoothstep(0.35, 0.85, vWorldNormal.y) *
-                                                    smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y);
+                                                    smoothstep(uWaterLevel + 0.2, uWaterLevel + 1.5, vWorldPosition.y) *
+                                                    snowTerrainMask;
                                                 float snowBlend = clamp(uSnowCover * snowSurface, 0.0, 1.0);
                                                 terrainMix = mix(terrainMix, vec3(0.82, 0.9, 1.0), snowBlend);
 
