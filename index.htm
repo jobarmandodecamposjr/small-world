@@ -9133,12 +9133,13 @@ boxItemName, raftItemName, branchItemName, saltItemName, stoneBlockItemName,
                 if (Number.isFinite(terrainY)) groundY = terrainY;
             }
 
-            const points = [new THREE.Vector3(strikeX, groundY + 45, strikeZ)];
+            const lightningHeight = 180;
+            const points = [new THREE.Vector3(strikeX, groundY + lightningHeight, strikeZ)];
             for (let i = 1; i < 7; i++) {
                 const progress = i / 7;
                 points.push(new THREE.Vector3(
                     strikeX + (Math.random() - 0.5) * 8,
-                    groundY + 45 * (1 - progress),
+                    groundY + lightningHeight * (1 - progress),
                     strikeZ + (Math.random() - 0.5) * 8
                 ));
             }
